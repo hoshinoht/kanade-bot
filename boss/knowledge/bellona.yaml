@@ -4,32 +4,87 @@ lead: 'Red attacks cost a life, and an Insane window survived un-hit gives one b
 core:
 - title: Red attacks cost a life
   text: 'Red hits take 1 Death Count and cut the gauge hard; purple hits cut it a little.'
-  detail: 'Red (Annihilation) attacks remove 1 Death Count and cut the gauge sharply (200/400/600 on Easy/Normal/Hard, solo); purple attacks only cut it a little (80/80/160).'
+  detail: Red (Annihilation) attacks take 1 Death Count without reducing HP or triggering resurrection. Parry skills can prevent the hit. Losing the last life expels you. Purple hits deal HP damage. Both reduce the gauge, with each hit scaled by party size.
 - title: Shared gauge
-  text: '0–1000, party-wide, moving about 31 per second: roughly 30s per state.'
-  detail: 'The 0-1000 gauge is shared by the party and moves about 31 per second, so with no hits each state lasts roughly 30 seconds.'
+  text: 'The shared gauge fills to 1,000 in Normal and falls to 0 in Insane. Either takes about 31s without hits. Hits cut the gauge in both.'
+  detail: The shared gauge rises by 33 per second in Normal and falls by 33 per second in Insane. Hits delay entry into Insane or shorten the Insane window. At either threshold Bellona generally finishes the active pattern before switching.
 - title: Insane mode
   text: 'Red attacks only; each one hurts her, and she takes +30% damage.'
-  detail: 'In Insane the screen darkens, she only uses red attacks, damages herself with each one and takes 30% more final damage.'
+  detail: The screen darkens, other party members disappear from view, and Bellona only flashes briefly on her tells. Her attack cooldowns reset when Insane starts. Each red attack she uses hurts her, and she takes 30% more damage. Hard shortens some tells.
 - title: Clean Insane, +1 life
   text: 'Survive a whole window un-hit to regain a life (that player only). Any hit heals her.'
-  detail: Surviving an entire Insane window without being hit restores 1 Death Count for that player only; any hit on a player during Insane heals Bellona.
+  detail: Surviving the entire Insane window without a hit restores 1 Death Count to that player. Each red hit Bellona lands heals her up to 1% solo, 0.5% in a duo, or 0.33% in a trio. Berserk retains the damage bonus and healing on hit.
 - title: Sigils start Berserk
-  text: 'Three sigils trigger a three-weapon attack chain.'
-  detail: 'Insane drops sigils on the map; once three gather she runs a Berserk weapon sequence of three attacks from sword hilt, single axe, double axe and (Phase 2 only) whirlwind wand.'
-- title: Binds skip a state
-  text: 'Outside her rampage, a bind flips to the next state.'
-  detail: Outside her rampage state, binding her flips Normal and Insane straight to the next state. How the rampage state differs from Berserk is unclear in the sources.
+  text: 'Insane leaves one mark in Phase 1 and up to two in Phase 2. At three marks, Berserk starts after Insane and keeps the +30% damage window.'
+  detail: The first attacks in Insane determine the marks. Raptured Vanquish leaves Sword, Pinball leaves Staff, Somersault leaves Single Axe, and Merciless Charge leaves Double Axe. Berserk resolves Sword → Staff → Single Axe → Double Axe, oldest first for duplicates.
+- title: Use binds on transitions
+  text: 'At full gauge, bind to start Insane during an ongoing attack. In Berserk, bind after a mark disappears to cancel its attack.'
+  detail: Bind can trigger Insane when the gauge has filled but a pattern is still playing. In Berserk a bind after a mark disappears cancels that attack. Binding after the third attack can hold the +30% damage window until the bind ends.
 - title: Hidden markers
-  text: 'Normal and Hard hide most ranges; Hard is faster.'
-  detail: Normal and Hard hide most attack range markers; Hard also runs patterns faster.
+  text: 'Easy previews red hitboxes outside Insane. Learn the animations for Normal and Hard, where most markers are hidden.'
+  detail: Easy shows red hitboxes outside Insane. Normal and Hard hide most range markers, and some Hard patterns give less time to react.
+phases:
+- name: Phase 1
+  group: Phase 1
+  tag: Opening attacks
+  items:
+  - title: Entry attack
+    text: 'Move right as you enter. The opening swing takes a life on the left.'
+  - title: Raptured Vanquish
+    text: 'Read each symbol as it appears. Horizontal bar means crouch, vertical bar means time a dash or teleport, and X means stand still.'
+    detail: All three signs appear once in random order. Each hitbox briefly tracks you before locking on. Read each tell and time the dodge after it locks.
+  - title: Teleport attack and Somersault
+    text: 'Crouch when she teleports behind you. On the midair Somersault, crouch if she is upright and jump if she is upside down.'
+    detail: Her red teleport attack appears behind a player and swings. The harmless purple teleport targets an outlying player without attacking. During Somersault she vanishes and reappears mid-map, either upright with her axe above her or inverted with her axe below.
+  - title: Purple axe and floor attacks
+    text: 'Overlap her for the standing axe swing, crouch under the charging swing, and jump the first floor wave near her.'
+    detail: Floor Creation sends three waves of pillars away from her on both sides. Jump the first hitbox near her and move off the far-right pillar rather than trying to clear it from above.
+- name: Phase 1 below 50%
+  group: Phase 1
+  tag: Merciless Charge
+  items:
+  - title: Red walls and marked targets
+    text: 'Stay clear of the walls once they darken, dodge the diving hitbox, and regroup near centre between the two charges. A bind cancels the sequence.'
+    detail: The camera locks and the left, right and top walls turn red. Touching a darkened wall takes a life and moves you back to centre. The target marker can pass to another party member after each charge, and she alternates between top and left entries.
+  - title: Top charge
+    text: 'Move away from her landing, then dash back once the centre lightning strikes and the outer waves spread away.'
+  - title: Left charge
+    text: 'Jump the floor-wide slam after her dive.'
+- name: Phase 2
+  group: Phase 2
+  tag: Faster attacks and Pinball
+  items:
+  - title: Entry attack
+    text: 'Stand still or move left on entry. The opening combo can take two lives. Bind immediately to cancel it.'
+  - title: Enhanced Raptured Vanquish
+    text: 'Memorise all three signs before the strikes begin, then use the same dodges in the displayed order.'
+    detail: 'Bellona shows all three tells before attacking. Horizontal bar: crouch. Vertical bar: time a dash or teleport. X: stand still. Her red teleport remains crouchable and comes out faster in Phase 2.'
+  - title: Pinball
+    text: 'Read the bounce paths for both sets. Start on the left, then jump and blink if the path crosses it. You can bind between sets.'
+    detail: She picks two of five bounce patterns. The path flashes before she starts and she is untargetable while bouncing. The left side is safer on the ground for four of the five routes.
+  - title: Somersault Stomp
+    text: 'Read the usual crouch or jump tell, then move to the spot where she lands to avoid the follow-up shockwave.'
+  - title: Right charge
+    text: 'Merciless Charge now runs three times per sequence. For a dive from the right, find one of the three vertical safe gaps.'
+- name: Phase 2 below 50%
+  group: Phase 2
+  tag: Bottom charge and follow-ups
+  items:
+  - title: Bottom charge
+    text: 'Jump the floor dash, then read two axe tells. Axe held sideways means crouch. Axe raised means get behind her. The same tell can repeat.'
+  - title: Pinball finish
+    text: 'Jump the extra ground slam after the second bounce set.'
+  - title: Purple attacks (all of Phase 2)
+    text: 'Leave the tracking eye before it bursts and watch for a second swing after the purple charge. Below half HP, it reaches farther and floor waves add pillars.'
+    detail: The standing axe swing adds a tracking eye that stops and then bursts. Crouch through the charge and move away from the follow-up, which can hit near Bellona or behind where she started. Floor Creation can travel inward from the edges. Below 50% it adds a pillar on each side and deals 5 percentage points more damage.
 mechanics:
 - kind: zones
-  title: Two states
+  title: State cycle
   zones:
   - {name: Normal, sub: regular patterns, tone: neutral}
   - {name: Insane, sub: red only · she takes +30%, tone: red}
-  note: 'About 30s each with no hits.'
+  - {name: Berserk, sub: after Insane at three marks, tone: red}
+  note: 'Normal and Insane last about 31s each without hits. Berserk adds three mark attacks.'
 - kind: ledger
   title: Gauge and lives (solo values)
   rows:
@@ -37,10 +92,18 @@ mechanics:
   - {label: Purple hit (Easy/Normal/Hard), value: −80/80/160, direction: down}
   - {label: Any red hit · lives, value: −1 Death Count, direction: down}
   - {label: Clean Insane window · lives, value: +1 Death Count, direction: up}
+  note: 'Divide the gauge loss per hit by the number of players. Red hits still cost a full life.'
 danger:
+- title: Berserk mark order
+  text: 'Sword → Staff → Single Axe → Double Axe. For duplicate marks she uses the oldest first. Every strike can take a life.'
+- title: Sword and staff marks
+  text: 'For Sword, get into the triangle beneath her. For the Phase 2 Staff, crouch in the long pink area beneath her.'
+- title: Single-axe Berserk
+  text: 'Stack on the target and hold position until Bellona jumps to throw the axe. Then move out together before the explosion.'
+  detail: The selected player's location locks when Bellona jumps to throw the axe. Stack first so everyone can leave the same blast zone once it locks.
 - title: Double-axe Berserk
-  text: 'Hands fill the map (Phase 1 under 50%, all of Phase 2). Bind it or use invincibility.'
-  detail: The double-axe Berserk attack (Phase 1 below 50% HP, all of Phase 2) fills the map with hands; cut it with a bind or tank it with an invincibility.
+  text: 'Read the hands rising from random floor spots and dodge four waves. Bind after the mark vanishes or use invincibility.'
+  detail: The double-axe mark can come from Merciless Charge, which first appears below half HP in Phase 1. Hands are telegraphed roughly a second before they hit and the attack repeats four times.
 - title: Phase 2 below 50%
   text: 'Pinball adds a final slam (up-jump); the border sequence adds a bottom-centre charge.'
   detail: Phase 2 below 50% HP adds a final slam to the pinball charges (up-jump it) and a bottom-centre charge to the border sequence; both are fast and easy to miss.
@@ -58,20 +121,21 @@ tips:
   text: 'Up-jump. Axe raised: dash behind her. Axe to the side: stay crouched.'
   detail: 'For the Phase 2 bottom-centre charge, up-jump, then react: axe raised means dash behind her, axe held to the side means stay crouched.'
 - title: Pinball
-  text: 'Default to the left side.'
+  text: 'Default to the left, then read the bounce path before committing to a dodge.'
 - title: Read sigils in binds
   text: 'They show the next Berserk sequence.'
   detail: During binds, read the sigils already on the map so you know the next Berserk sequence.
 notes:
 - title: MapleSEA Overdrive
-  text: 'Announced for v255 in Easy, Normal and Hard. HP and mechanics use KMS data.'
-  detail: MapleSEA announced all three difficulties for Overdrive. The HP and mechanics here come from KMS v1.2.418.
+  text: 'Scheduled for 3 Dec 2026 in Easy, Normal and Hard. HP and mechanics are based on KMS and community guide data.'
 - title: Entry and credit
-  text: 'Post-OVERDRIVE only. Level 280 and [Solatum] The Truth of Solatum; break the Ark after the kill.'
-  detail: 'She was released in KMS after OVERDRIVE, so only post-OVERDRIVE values exist (20-minute limit). Entry needs level 280 and the quest [Solatum] The Truth of Solatum; break the Ark of Solatum after the kill for clear credit.'
-- title: Spec unconfirmed
-  text: 'From a Namu Wiki summary and a pre-release estimate.'
-  detail: Recommended spec ranges come from a search summary of Namu Wiki and a pre-release estimate; unconfirmed.
+  text: 'Level 280 and [Solatum] The Truth of Solatum. The KMS Hard first-clear mission also required surviving and breaking the Ark of Solatum.'
+- title: Fight rules
+  text: '20 minutes, 10s potion cooldown, and one weekly clear shared across difficulties. Easy and Normal have 8 lives and Hard has 5.'
+- title: Guide credit
+  text: 'Attack tells, dodges and rough party benchmarks are adapted from MapleStory Complete Bellona Guide by iSIingGunz.'
+- title: About the benchmarks
+  text: 'The suggested HEXA-converted stats assume the third skill node. Clear times depend on class, damage uptime and clean Insane windows.'
 difficulties:
 - name: Easy
   entry_level: 280
@@ -83,7 +147,14 @@ difficulties:
   - {phase: '1', value: 316t}
   - {phase: '2', value: 463t}
   - {phase: total, value: 779t}
-  recommended_spec: {kind: HEXA-converted stat, value: ≈ 45–51k, basis: 'KMS solo, Aug 2026', text: 'KMS solo minimum about 45-51k (Aug 2026, unconfirmed).'}
+  recommended_spec:
+    kind: HEXA-converted stat
+    basis: iSIingGunz, third skill node
+    text: 'Rough benchmarks with the third skill node: 25k trio, 32k duo, 45k solo.'
+    parties:
+    - {party: Trio, value: ≈ 25k}
+    - {party: Duo, value: ≈ 32k}
+    - {party: Solo, value: ≈ 45k}
   notes:
   - 8 Death Count, 20 minute limit (KMS).
 - name: Normal
@@ -96,7 +167,14 @@ difficulties:
   - {phase: '1', value: 1.652q}
   - {phase: '2', value: 2.47q}
   - {phase: total, value: 4.122q}
-  recommended_spec: {kind: HEXA-converted stat, value: ≈ 89–97k, basis: 'KMS solo, Aug 2026', text: 'KMS solo minimum about 89-97k (Aug 2026, unconfirmed).'}
+  recommended_spec:
+    kind: HEXA-converted stat
+    basis: iSIingGunz, third skill node
+    text: 'Rough benchmarks with the third skill node: 57k trio, 67k duo, 89k solo.'
+    parties:
+    - {party: Trio, value: ≈ 57k}
+    - {party: Duo, value: ≈ 67k}
+    - {party: Solo, value: ≈ 89k}
   notes:
   - 8 Death Count, 20 minute limit (KMS).
 - name: Hard
@@ -111,12 +189,12 @@ difficulties:
   - {phase: total, value: 13.716q}
   recommended_spec:
     kind: HEXA-converted stat
-    basis: KMS, Aug 2026
-    text: 'KMS trio about 98-107k, duo about 110-119k, solo about 126-132k (Aug 2026, unconfirmed).'
+    basis: iSIingGunz, third skill node
+    text: 'Rough benchmarks with the third skill node: 93k trio, 107k duo, 127k solo.'
     parties:
-    - {party: Trio, value: ≈ 98–107k}
-    - {party: Duo, value: ≈ 110–119k}
-    - {party: Solo, value: ≈ 126–132k}
+    - {party: Trio, value: ≈ 93k}
+    - {party: Duo, value: ≈ 107k}
+    - {party: Solo, value: ≈ 127k}
   notes:
   - 5 Death Count, 20 minute limit (KMS).
 strategies:
@@ -129,15 +207,26 @@ strategies:
   - Stop attacking during every tell; add damage only once dodges are consistent.
   - Treat each Insane window as a no-hit check; a clean one refunds a life.
   - After a hit, reset and focus on the next tell instead of chasing damage.
-- name: Share spare lives
-  when: Duo or trio where one member has spare Death Count
+- name: Burst in Insane
+  when: Your party can enter Insane with burst skills ready
   risk: medium
   damage: medium
-  payoff: Teammates may refund lives more often (unconfirmed interpretation of the source)
+  payoff: Your burst benefits from the +30% damage window
   steps:
-  - The gauge is shared but the Insane refund is personal; the member with spare lives may take a pattern on purpose so others can finish Insane clean.
-  - Hits during Insane heal Bellona, so only do this when a teammate is short on lives.
+  - Hold the opening burst until the gauge fills. If she is still attacking at full gauge, bind to start Insane immediately.
+  - If you have invincibility and can keep attacking through her tells, try bursting without a bind so her red attacks also damage her.
+  - If your burst lines up with Berserk, bind after the final mark attack to extend the damage window.
 sources:
+- url: https://gi.maplestory.nexon.com/Update/811
+  title: KMS v1.2.418 Bellona release and first-clear rules
+  author: Nexon (KMS)
+  kind: official
+  fetched: '2026-11-27'
+- url: https://www.maplesea.com/
+  title: MapleSEA Overdrive release schedule
+  author: MapleStorySEA
+  kind: official
+  fetched: '2026-11-27'
 - url: https://orangemushroom.net/2026/08/28/kms-ver-1-2-418-maplestory-overdrive-the-cruel-executioner-bellona/
   title: Orange Mushroom - KMS ver. 1.2.418 (Bellona)
   author: Orange Mushroom

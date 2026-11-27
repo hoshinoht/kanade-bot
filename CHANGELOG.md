@@ -13,6 +13,10 @@ Clearer weekly digest results and steadier run controls in the admin app.
 - Updated boss guides with Overdrive HP estimates and 20-minute fight limits, and made runs default to 20 minutes per boss while time pickers and planner arrow keys still step by 30 minutes.
 - Renamed Meilin’s boss guide to Maerin and added the MapleSEA Challengers World Season 4 dates and entry rules.
 
+### Improvements
+
+- Expanded the Maerin and Bellona boss guides with attack tells, dodges, and phase-by-phase mechanics, and added Bellona party benchmarks.
+
 ### Fixes
 
 - Fixed the weekly digest button reporting success before delivery was confirmed and let admins clear a stuck attempt in Weekly digest after checking the original Discord channel.

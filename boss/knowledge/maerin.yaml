@@ -2,8 +2,8 @@ boss: Maerin
 event:
   name: Challengers World Season 4
   availability: 'MapleSEA: 12 Nov 2026 at 10:00 to 9 Mar 2027 at 23:59 SGT, in Challengers World Season 4 only.'
-  aliases: [Meilin, 메이린]
-summary: 'Maerin (also called Meilin), Guide of Destiny, is a solo fortune-teller fight: clear her Destiny patterns to fill Remnants of Destiny, borrow another class''s burst skill (Chaos) at the altar, and match three class icons to earn a powerful Tab skill (Order).'
+  aliases: [Mayrin, Meilin, 메이린]
+summary: 'Maerin (also called Mayrin or Meilin), Guide of Destiny, is a solo fortune-teller fight: clear her Destiny patterns to fill Remnants of Destiny, borrow another class''s burst skill (Chaos) at the altar, and match three class icons to earn a powerful Tab skill (Order).'
 lead: 'Solo fortune-teller fight: clear Destiny patterns to fill the gauge, borrow other classes'' bursts (Chaos) and earn an Order skill.'
 core:
 - title: Rules
@@ -13,14 +13,14 @@ core:
   text: 'One per Maple ID across Normal and Hard. Resets Wednesday at 23:59 SGT.'
   detail: One clear per Maple ID per week, shared by Normal and Hard and outside the weekly boss clear limit. MapleSEA resets the count every Wednesday at 23:59 SGT.
 - title: Remnants of Destiny
-  text: '0–1,000 gauge, filled mostly by clearing Destiny patterns (far less on Hard).'
-  detail: Remnants of Destiny gauge (0 to 1,000) fills slowly over time and by a large amount for each Destiny pattern you clear. Her hits and failed Destiny patterns drain it; on Hard the diagonal map explosions drain it too. Hard gives far less gauge per cleared pattern than Normal.
+  text: 'The left-side gauge fills slowly over time and jumps on a Destiny clear. Taking hits drains it. Hard awards less per clear.'
+  detail: Remnants of Destiny (Fate Gauge in the video) ranges from 0 to 1,000. It fills slowly over time and by a large amount for each Destiny pattern you clear. Hits and failed Destiny patterns drain it. On Hard the diagonal map explosions drain it too, and clears give far less gauge.
 - title: Altar and Chaos
-  text: 'A full gauge spawns the altar: take one of three other-class bursts and fire it once.'
-  detail: A full gauge spawns the Altar of Destiny mid-map; interact quickly or the gauge resets. Pick one of three random other-class burst skills (Chaos) and fire it once with the NPC/Gather key. Taking a new one deletes the one you hold, even mid-effect.
+  text: 'At full gauge, use Interact/Harvest at the altar, pick one of three random class skills, then press the same key in combat to fire it.'
+  detail: A full gauge spawns the Altar of Destiny mid-map. Use Interact/Harvest (NPC/Gather) quickly or the gauge resets. Pick one of three random class skills (Chaos), then use the same key in combat to fire it once. Taking a new one replaces the one you hold, even mid-effect.
 - title: Order
-  text: 'Chaos from all three icon classes earns one random Tab skill.'
-  detail: 'Three class icons sit by the gauge. Pick Chaos skills from all three classes to get one random Order skill on Tab: +1 Ascent use, reset Origin cooldown, reset all 5th-job-and-below cooldowns, +20% final damage for 15s, or an extra 10s bind that ignores bind resistance.'
+  text: 'Pick Chaos skills matching the three class icons in the right-side diamond, then press Tab for a random Order effect.'
+  detail: 'Pick Chaos skills matching the three class icons in the right-side diamond. When all three are filled, press Tab for a random Order effect: +1 Ascent use, reset Origin cooldown, reset all 5th-job-and-below cooldowns, +20% final damage for 15s, or an extra 10s bind that ignores bind resistance.'
 - title: Destiny patterns
   text: 'Every 55s; she is defenceless but bind-immune. Clear the mechanic, then hit her.'
   detail: Every 55s she casts a Destiny pattern. She is defenceless but immune to binds during it, so clear the mechanic first and use the window for normal damage. Phase 1 has four (Area of Rest, Flame and Freeze swords, Arrows, Cards); Phase 2 adds Swallowing Storm and Soul Swords.
@@ -31,32 +31,32 @@ phases:
 - name: Phase 1
   tag: four Destiny patterns
   items:
-  - title: Four Destiny patterns
-    text: 'Area of Rest, Flame and Freeze swords, Arrows of Destiny, Cards of Truth and Lies.'
-  - title: Area of Rest
-    text: 'No movement skills. Walk the top platform; touch each blue section as its ring closes.'
-    detail: Area of Rest needs no movement skills; teleports skip the rings and earn nothing. Walk on the top platform and touch each blue section as the ring closes (3 rings on Normal, 5 on Hard).
   - title: Flame and Freeze
-    text: 'Ignore her swing; stand in the slanted zone matching your head icon until it hits 0.'
-    detail: For Flame and Freeze, ignore which sword she swings and stand in the slanted zone matching the icon over your head until its count hits 0. Standing at the pillar left of her and jumping in place is a known shortcut.
-  - title: Arrows of Destiny
-    text: 'Drag each arrow through a purple spirit; pull them through the middle near her.'
-    detail: For Arrows of Destiny, drag each arrow so it passes through a purple spirit. Firing points sweep from one side to the other (and back on Hard), so pulling arrows through the middle near her hits the spirits reliably.
+    text: 'Match the Sun or Moon above your head to the diagonal band. Yellow/red is Sun and blue is Moon. Catch one matching band per stack.'
+    detail: Ignore which sword she swings. Clear one stack per successful match with the diagonal band for your overhead icon. For three Sun stacks, catch a Sun band three times. Jumping in place by the pillar to her left is a known KMS shortcut.
+  - title: Area of Rest
+    text: 'Jump to the top platform. Walk into the highlighted left, middle or right section as its ring closes.'
+    detail: Jump to the top platform, then walk to each highlighted section (left, middle or right) as its ring closes. Teleporting can skip the rings and give no credit. KMS guides list three rings on Normal and five on Hard.
   - title: Cards of Truth and Lies
-    text: '7 cards shuffle 4 times (6 on Hard); every false card becomes a blade: 80% HP, death on Hard.'
+    text: 'Follow the briefly revealed gold Sun or Moon card through the shuffle and stand directly beneath it when the cards stop.'
+    detail: One card briefly reveals a golden Sun or Moon before turning face down. Track that card through the shuffle and stand underneath its golden safe zone. The other cards drop damaging blades.
+  - title: Arrows of Destiny
+    text: 'Move so the blue targeting line through you points directly at the purple target in the sky.'
+    detail: Move to line up each blue arrow with a purple spirit before it fires. KMS guides describe firing points sweeping from one side to the other (and back on Hard), so pulling arrows through the middle near her is useful there.
 - name: Phase 2 (from 50%)
   tag: two more patterns
   items:
   - title: Transformation
     text: 'At 50% she turns immune, strips all debuffs and binds, and transforms.'
-  - title: Two more patterns
-    text: 'Swallowing Storm and Soul Swords join the rotation.'
-  - title: Doubled attacks
-    text: 'Wave attack and teleport blast each fire twice.'
-  - title: Soul Swords
-    text: 'Her worst: three swords flash, then slam in order. Sweeps reach behind; any hit fails.'
+  - title: Push and Hand of Fate
+    text: 'Dodge the push, then watch for a tracking circle above or below you. Move out before the spectral hand strikes.'
+    detail: KMS guides describe two pushes, then a circle that tracks for about 3s above or below you. The hand stabs for 50%/55% HP and stuns from above or launches from below.
+  - title: Spears and Eyes
+    text: 'Stay on Maerin for all three spear waves. Read both eyes in order, facing her for open and away for closed.'
   - title: Swallowing Storm
-    text: 'A gust shoves you, then blades fill the map; only the golden barrier is safe.'
+    text: 'Read the blue ceiling line for wind direction. Start upwind so the gust pushes you into the gold bubble. Start farther back if the line sparkles.'
+  - title: Soul Swords
+    text: 'Read the order the swords glow, then move clear of each wide swing in that order. The swings reach behind the sword, too.'
 mechanics:
 - kind: ledger
   title: Remnants of Destiny · 0–1,000
@@ -68,24 +68,27 @@ mechanics:
   - {label: Diagonal explosions (Hard), value: drains, direction: down}
   note: 'Full gauge: altar mid-map; use it quickly or the gauge resets.'
 danger:
+- title: Push
+  text: 'Crouch under the forward wave or move behind Maerin.'
+- title: Rush
+  text: 'Move into the dark-blue part of the charge telegraph. Jump if it is above you and crouch if it is below.'
+- title: Spears
+  text: 'Overlap Maerin to avoid the falling pillars and X slash. Stay there for both waves in Phase 1 and all three in Phase 2.'
 - title: Cards of Truth and Lies
-  text: '7 cards shuffle 4 times (6 on Hard); every false card becomes a blade: 80% HP, death on Hard.'
-  detail: 'Cards of Truth and Lies: 7 face-down cards shuffle 4 times on Normal, 6 on Hard. Every card except the true one becomes a floor-to-ceiling blade: 80% max HP on Normal, 1000% (death) on Hard.'
+  text: 'False cards drop blades. The video shows five cards. KMS guides list seven and put false-card damage at 80% HP on Normal and lethal on Hard.'
+  detail: 'Essenia shows five cards. KMS guides list seven cards and four shuffles on Normal or six on Hard, with false cards dealing 80% max HP or 1000% (lethal) respectively. In either case, track the revealed card and stand directly under it.'
 - title: Swallowing Storm
   text: 'Phase 2: a gust shoves you, then blades fill the map. Only the golden barrier is safe.'
-  detail: 'Swallowing Storm (Phase 2): a gust shoves you sideways about 3s after the warning, then blades cover the map. Only the golden barrier is safe; outside it is 80%/1000% (death on Hard). The ceiling laser shows the wind direction; a purple swirl on it means a strong push.'
+  detail: Read wind direction from the blue ceiling line, stand upwind, and let the gust carry you into the golden barrier. A sparkling or swirling line means a stronger push, so start farther upwind. KMS guides put the delay at roughly 3s and damage outside the barrier at 80% on Normal and lethal on Hard.
 - title: Soul Swords
-  text: 'Phase 2, her worst: three swords flash, then slam in order. Sweeps reach behind; any hit fails.'
-  detail: Soul Swords (Phase 2) is widely called her worst pattern. Three swords flash 3 times on Normal, 5 on Hard, then slam in that order. The sweeps reach past the neighbouring sword and also hit behind, so wall-hugging fails. Any hit fails the pattern.
-- title: Hand of Fate
-  text: 'Phase 2: a circle tracks you about 3s, then a hand stabs (50%/55%) with stun or launch.'
-  detail: 'Phase 2 Hand of Fate: after the two hand pushes, a circle tracks you above or below for about 3s, then a hand stabs from it for 50%/55% plus a stun (from above) or launch (from below). Sources rate it the trickiest body pattern.'
+  text: 'Any hit fails the pattern. The swords can reach past their neighbours, so keep moving as each swing comes up.'
+  detail: Three swords flash and swing in that order. KMS guides list three flashes on Normal and five on Hard. Their sweeps reach past the neighbouring sword and can hit behind, so move clear of each swing rather than hugging a wall.
 - title: Teleport blast
-  text: 'Stray or jump too high and she blinks to you and blasts. The blink is harmless; move off.'
+  text: 'Stray or jump too high and she blinks to your spot. Move off before the blast. In Phase 2, dodge the second blast too.'
   detail: 'Teleport: if you stray too far or jump too high she blinks to your x-position and releases a blast (25%/30%; Phase 2 fires twice at 40%/50%). The blink itself does no damage, so move off the spot at once.'
-- title: Wave attack
-  text: 'Eye open: face her. Eye closed: face away. Wrong costs 30%/40% and a stun.'
-  detail: 'Wave attack: an eye icon above her decides it. Open eye, face her; closed eye, face away. Getting it wrong costs 30%/40% and a stun. In Phase 2 it fires twice, always one open and one closed.'
+- title: Eyes (wave attack)
+  text: 'Watch the eye above Maerin. Face her while it is open and face away while it is closed. Phase 2 checks twice.'
+  detail: Read the glowing eye above her. Face toward her for an open eye and away for a closed eye. A wrong read costs 30%/40% HP and stuns. Phase 2 runs both checks back to back, so read them in the order shown.
 tips:
 - title: Stay on top of her
   text: 'Blades, charge and pushes are easier point-blank. Charge: dark blue on top, jump; below, crouch.'
@@ -168,6 +171,31 @@ sources:
   author: MapleStorySEA
   kind: official
   fetched: '2026-11-11'
+- url: https://www.youtube.com/watch?v=SnirGBEXUMw&t=8
+  title: 'Mayrin Boss Guide in 5 Minutes (0:08, basic attacks)'
+  author: Essenia
+  kind: guide
+  fetched: '2026-11-27'
+- url: https://www.youtube.com/watch?v=SnirGBEXUMw&t=75
+  title: 'Mayrin Boss Guide in 5 Minutes (1:15, gauge and Phase 1 patterns)'
+  author: Essenia
+  kind: guide
+  fetched: '2026-11-27'
+- url: https://www.youtube.com/watch?v=SnirGBEXUMw&t=148
+  title: 'Mayrin Boss Guide in 5 Minutes (2:28, altar and class symbols)'
+  author: Essenia
+  kind: guide
+  fetched: '2026-11-27'
+- url: https://www.youtube.com/watch?v=SnirGBEXUMw&t=169
+  title: 'Mayrin Boss Guide in 5 Minutes (2:49, enhanced attacks)'
+  author: Essenia
+  kind: guide
+  fetched: '2026-11-27'
+- url: https://www.youtube.com/watch?v=SnirGBEXUMw&t=214
+  title: 'Mayrin Boss Guide in 5 Minutes (3:34, Phase 2 patterns)'
+  author: Essenia
+  kind: guide
+  fetched: '2026-11-27'
 - url: https://namu.wiki/w/%EB%A9%94%EC%9D%B4%EB%A6%B0(%EB%A9%94%EC%9D%B4%ED%94%8C%EC%8A%A4%ED%86%A0%EB%A6%AC)
   title: 메이린(메이플스토리)
   author: Namu Wiki contributors
