@@ -1,17 +1,7 @@
-//! The estimate share chart on day-of and countdown posts: each
-//! run's party from the roster (as the admin and portal character reads
-//! resolve it, boss by boss: a member may bring another character to a
-//! later boss) and each character's stored scouter estimate, of any age,
-//! drawn once as a plain `estimate.png` attachment when the card is
-//! posted. Stored only: a card never starts a lookup. While a queued,
-//! running or waiting lookup (manual or background) includes a character
-//! brought who has no stored result yet, it posts without the image (it
-//! would draw them as "no estimate"); a refresh of characters who all have
-//! one still draws what is stored. When the oldest reading used is at
-//! least `estimate_days` old, the "as of" line and the alt text add "older
-//! than n days". Edits never upload, so the posted image stays as it was
-//! ("as of" its readings). Anything that fails leaves the image off and
-//! the card posts as it would have; it is logged, never alerted.
+//! Stored party estimates for the admin reminder chart and optional
+//! heading rewrites. The roster resolves the character for each boss.
+//! The chart is unavailable during a lookup for a character without a
+//! stored reading, and labels the age of its oldest stale reading.
 
 use std::cell::Cell;
 use std::pin::Pin;
@@ -20,12 +10,10 @@ use std::time::Duration;
 
 use chrono::{DateTime, Datelike, Utc};
 use chrono_tz::Tz;
-use twilight_model::channel::message::Component;
 
 use crate::cards::chart::{self, Chart, ChartRun};
 use crate::cards::text::{MONTH_NAMES, local_time, weekday_name};
 use crate::cards::{CardContext, CardKit, HeaderContext, Teasable, card_runs};
-use crate::discord::transport::{OutgoingMessage, Upload, legacy_rows};
 use kanade_chardata::character_data::CharacterData;
 use kanade_chardata::scouter::{CarrierOwner, Estimates, SavedParty, saved_party};
 #[cfg(any(test, feature = "test-support"))]
@@ -38,12 +26,10 @@ use kanade_domain::notify::IntentContent;
 use kanade_domain::schedule::{Run, RunStatus, ScheduleSnapshot};
 use kanade_voice::persona::NudgeMood;
 
-/// How long drawing may take before the card posts without it.
+/// Maximum wait for the admin chart PNG.
 pub const CHART_DEADLINE: Duration = Duration::from_secs(2);
-/// The largest image attached; a bigger one is left off.
+/// Maximum size of the admin chart PNG.
 pub const MAX_CHART_BYTES: usize = 2 * 1024 * 1024;
-/// Discord's attachments per message.
-pub const MAX_ATTACHMENTS: usize = 10;
 
 /// One run's party with its stored estimates.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -349,8 +335,7 @@ static RENDER: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
 /// `chart` drawn and encoded off the runtime, within [`CHART_DEADLINE`]
 /// (waiting for the render slot included).
-pub async fn draw(chart: Chart) -> Result<Upload, &'static str> {
-    let description = chart::alt(&chart);
+pub async fn draw(chart: Chart) -> Result<Vec<u8>, &'static str> {
     let render = async {
         let permit = RENDER.acquire().await.map_err(|_| "busy")?;
         tokio::task::spawn_blocking(move || {
@@ -368,47 +353,7 @@ pub async fn draw(chart: Chart) -> Result<Upload, &'static str> {
     if bytes.len() > MAX_CHART_BYTES {
         return Err("too_large");
     }
-    Ok(Upload {
-        filename: chart::FILENAME.to_owned(),
-        bytes: Arc::from(bytes),
-        description: Some(description),
-    })
-}
-
-/// Whether a post of `content` and `components` can show a file: text
-/// with no components or only legacy button rows (the redesigned cards'
-/// "Open in portal" link); a V2 layout or an empty render has nowhere to.
-pub(super) fn shows_files(content: Option<&str>, components: &[Component]) -> bool {
-    let text = content.is_some_and(|text| !text.is_empty());
-    (text && components.is_empty()) || legacy_rows(content, components)
-}
-
-/// Add the chart to `message`, a new post of `content` (never an edit),
-/// while `kit` has the estimates port.
-pub async fn attach_chart(
-    message: &mut OutgoingMessage,
-    content: &IntentContent,
-    ctx: &CardContext<'_>,
-    kit: &CardKit,
-    now: DateTime<Utc>,
-) {
-    if !shows_files(message.content.as_deref(), &message.components) {
-        return;
-    }
-    let Some(port) = kit.estimates.as_deref() else {
-        return;
-    };
-    let Some(chart) = chart_for(content, ctx, port, now).await else {
-        return;
-    };
-    if message.attachments.len() >= MAX_ATTACHMENTS {
-        skipped("attachment_limit");
-        return;
-    }
-    match draw(chart).await {
-        Ok(upload) => message.attachments.push(upload),
-        Err(reason) => skipped(reason),
-    }
+    Ok(bytes)
 }
 
 #[cfg(test)]

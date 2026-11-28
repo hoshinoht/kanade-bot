@@ -61,16 +61,15 @@ pub struct CardField {
 }
 
 /// A reminder card as the bot posts it: the message text (mentions as
-/// `<@id>`), the estimate image beneath it, its first embed and any
-/// further ones (the day-of card has one per run). Art is a same-origin
-/// `/art/` URL.
+/// `<@id>`), its first embed and any further ones (the day-of card has one
+/// per run), with a separate estimate image for admins. Art is a
+/// same-origin `/art/` URL.
 #[derive(Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct CardPreview {
     pub content: String,
-    /// The "Who carries" image a new post attaches between the text and
-    /// the embeds; `None` for other kinds and while the roster or cached
-    /// estimates are off.
+    /// The admin-only "Who carries" chart for day-of and countdown cards.
+    /// `None` when the chart is unavailable.
     pub estimate: Option<EstimateImage>,
     /// `#rrggbb`, the embed's colour bar.
     pub color: String,
@@ -101,14 +100,13 @@ pub struct EmbedPreview {
     pub image: Option<String>,
 }
 
-/// The estimate share chart of a previewed card, drawn from the estimates
-/// cached now by the delivery code that posts it.
+/// The estimate share chart for the previewed runs, drawn from cached readings.
 #[derive(Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct EstimateImage {
     /// The PNG: `GET /api/admin/reminders/{id}/estimate.png` (same origin).
     pub url: String,
-    /// The attachment's description: the same facts by IGN.
+    /// The chart's alt text with estimates by IGN.
     pub alt: String,
     /// CSS px; the PNG has twice as many pixels each way.
     pub width: u32,

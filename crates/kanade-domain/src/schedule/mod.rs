@@ -42,7 +42,7 @@ pub use policy::{SchedulePolicy, utc_instant};
 pub use reminders::{
     COUNTDOWN_GRACE, COUNTDOWN_PREFIX, DAY_OF, DAY_OF_CLAMP, DAY_OF_GRACE, ReminderPolicy,
     ReminderSpec, countdown_kind, ensure_reminders, is_stale, reconcile_day_of,
-    refresh_run_reminders, reminder_specs,
+    reconcile_reminder_timing, refresh_run_reminders, reminder_specs,
 };
 pub use roster::{RosterChange, RunState, run_state, validate_channel, validate_participants};
 pub use rsvp::{

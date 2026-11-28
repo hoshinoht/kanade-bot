@@ -10,6 +10,7 @@ mod access;
 mod changes;
 mod models;
 mod patch;
+mod pings;
 mod view;
 
 #[cfg(test)]
@@ -59,6 +60,7 @@ const MODELS_UNAPPLIED: &str = "The saved models are not running yet: switching 
 pub fn routes() -> Router<Arc<Site>> {
     Router::new()
         .route("/api/admin/config", get(read).patch(update))
+        .route("/api/admin/config/pings/preview", post(pings::preview))
         .route("/api/admin/config/profiles/reload", post(reload_profiles))
         .route("/api/admin/access", get(access::read))
         .route("/api/admin/access/recheck", post(access::recheck))

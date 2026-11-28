@@ -12,10 +12,14 @@ Clearer weekly digest results and steadier run controls in the admin app.
 
 - Updated boss guides with Overdrive HP estimates and 20-minute fight limits, and made runs default to 20 minutes per boss while time pickers and planner arrow keys still step by 30 minutes.
 - Renamed Meilin’s boss guide to Maerin and added the MapleSEA Challengers World Season 4 dates and entry rules.
+- Removed the estimate chart from Discord morning and countdown reminders, including `/debug ping`, and kept it available in the admin reminder view.
+- Skipped morning Discord reminders for runs where everyone is already accounted for.
 
 ### Improvements
 
 - Expanded the Maerin and Bellona boss guides with attack tells, dodges, and phase-by-phase mechanics, and added Bellona party benchmarks.
+- Added an audience preview in Config › Pings and made timing changes apply on the bot’s next tick.
+- Added delivery and mention counts by reminder kind to the bot’s logs.
 
 ### Fixes
 

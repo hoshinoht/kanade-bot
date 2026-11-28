@@ -3,6 +3,32 @@
   "$id": "https://kanade.invalid/api-schemas/config.json",
   "title": "Runtime settings (GET/PATCH /api/admin/config) and the channel access report",
   "$defs": {
+    "PingPreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["time_zone", "through", "reminders", "skipped_mornings", "unavailable"],
+      "properties": {
+        "time_zone": { "type": "string" },
+        "through": { "type": "string", "format": "date-time" },
+        "skipped_mornings": { "type": "integer", "minimum": 0, "description": "Morning reminder rows skipped because all members are accounted for." },
+        "unavailable": { "type": "integer", "minimum": 0, "description": "Planned posts without a reachable channel." },
+        "reminders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "countdown_minutes", "channel", "run_count", "members"],
+            "properties": {
+              "at": { "type": "string", "format": "date-time" },
+              "countdown_minutes": { "type": ["integer", "null"], "description": "Null for morning posts." },
+              "channel": { "type": "string" },
+              "run_count": { "type": "integer", "minimum": 1 },
+              "members": { "type": "array", "items": { "type": "string" }, "description": "Names of members who would be mentioned, using member IDs when names are unavailable." }
+            }
+          }
+        }
+      }
+    },
     "IdList": {
       "description": "Discord ids as strings, in saved order (the server only stores canonical positive ids; like other channel id fields the schema leaves the format open).",
       "type": "array",

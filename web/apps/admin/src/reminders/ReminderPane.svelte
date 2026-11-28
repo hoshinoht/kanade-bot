@@ -79,9 +79,15 @@
     {:else if row.state === 'sent'}
       <p class="empty"><strong>No preview</strong>This card was posted before the bot kept card records, so it cannot be redrawn here.</p>
     {:else}
-      <p class="empty"><strong>No card</strong>This reminder posts nothing: its run is cancelled or its kind is unknown.</p>
+      <p class="empty"><strong>No card</strong>This reminder would be skipped under the current schedule and answers.</p>
     {/if}
     {#if row.url}<a class="btn reminder-pane__link" href={row.url} target="_blank" rel="noopener noreferrer">Open in Discord</a>{/if}
+    {#if card?.estimate}
+      <figure class="reminder-pane__estimate">
+        <figcaption>Admin estimate</figcaption>
+        <img src={card.estimate.url} alt={card.estimate.alt} width={card.estimate.width} height={card.estimate.height} data-fid="reminder-estimate" />
+      </figure>
+    {/if}
   </div>
 {/snippet}
 

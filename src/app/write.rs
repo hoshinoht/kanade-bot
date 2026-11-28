@@ -12,19 +12,19 @@ use tokio::sync::Mutex;
 #[cfg(any(test, feature = "test-support"))]
 use tokio::sync::Notify;
 
-use super::{clock::Clock as ApiClockFn, read::ReadStore};
+use super::{clock::Clock as ApiClockFn, config::SettingsChanged, read::ReadStore};
 use kanade_domain::{
     drafts::{DraftStatus, ProposalStore, StoredDraft},
     history::{Actor, ChangeHistory, Expect, HeldReminders, Origin, RevertOutcome, Surface},
     ids::RandomIds,
-    members::Roster,
+    members::{Directory, Roster},
     notify::DeclineNoticeStore,
     ownership::OwnerPin,
     proposals::Approver,
     requests::{NoFreezes, RequestEdit, RequestSpec},
     schedule::{
-        FixedEditChoices, FixedEditRequest, NewFixedRun, RsvpState, SchedulePolicy, SettleRun,
-        StatusChange,
+        FixedEditChoices, FixedEditRequest, NewFixedRun, ReminderPolicy, RsvpState, SchedulePolicy,
+        SettleRun, StatusChange,
     },
     scheduler::{
         Approved, Clock, DeclineNoticeContext, DeclineRsvpResult, DraftError, IdSource,
@@ -290,6 +290,12 @@ pub trait Writer: Send + Sync {
         ctx: &'a WriteContext,
     ) -> WriteFuture<'a, Vec<String>>;
 
+    fn reconcile_reminder_timing<'a>(
+        &'a self,
+        policy: &'a ReminderPolicy,
+        held: &'a BTreeSet<String>,
+    ) -> WriteFuture<'a, ()>;
+
     /// A completion prompt's Done / Didn't happen (`domain::completion`):
     /// the run becomes the asked status unannounced only if, on the
     /// committed state, it is still live, still at the start the presser
@@ -375,7 +381,8 @@ pub trait Writer: Send + Sync {
         id: &'a str,
         approver: &'a Approver,
         edit: Option<DateTime<Utc>>,
-        ctx: &'a WriteContext,
+        policy: &'a SchedulePolicy,
+        directory: &'a (dyn Directory + Sync),
     ) -> DecideFuture<'a, ProposalApproved, ProposalError>;
 
     fn reject_proposal<'a>(
@@ -418,6 +425,7 @@ pub struct SchedulerWriter<S, I, C> {
     reader: S,
     attendance: kanade_domain::attendance::AttendancePolicy,
     run_ends: Option<kanade_domain::completion::RunEndsSource>,
+    settings: Option<tokio::sync::watch::Receiver<SettingsChanged>>,
 }
 
 impl<S: ScheduleStore + Clone, I: IdSource, C: Clock> SchedulerWriter<S, I, C> {
@@ -426,8 +434,29 @@ impl<S: ScheduleStore + Clone, I: IdSource, C: Clock> SchedulerWriter<S, I, C> {
             reader: service.store().clone(),
             attendance: service.attendance(),
             run_ends: service.run_ends_source().cloned(),
+            settings: None,
             service: Mutex::new(service),
         }
+    }
+
+    pub fn with_settings(
+        mut self,
+        settings: tokio::sync::watch::Receiver<SettingsChanged>,
+    ) -> Self {
+        self.settings = Some(settings);
+        self
+    }
+
+    fn policy(&self, policy: &SchedulePolicy) -> SchedulePolicy {
+        let mut policy = policy.clone();
+        if let Some(settings) = &self.settings {
+            policy.reminders = settings
+                .borrow()
+                .settings
+                .pings
+                .reminder_policy(policy.zone());
+        }
+        policy
     }
 
     fn previewer(&self, now: DateTime<Utc>) -> SchedulerService<S, RandomIds, Pinned> {
@@ -447,6 +476,24 @@ where
     I: IdSource + Send + Sync,
     C: Clock + Send + Sync,
 {
+    fn reconcile_reminder_timing<'a>(
+        &'a self,
+        policy: &'a ReminderPolicy,
+        held: &'a BTreeSet<String>,
+    ) -> WriteFuture<'a, ()> {
+        Box::pin(async move {
+            self.service
+                .lock()
+                .await
+                .as_origin(Origin::new(
+                    Actor::system("delivery"),
+                    Surface::DeliveryTick,
+                ))
+                .reconcile_reminder_timing(policy, held)
+                .await
+        })
+    }
+
     fn run<'a>(
         &'a self,
         origin: Origin,
@@ -457,27 +504,27 @@ where
     ) -> WriteFuture<'a, ()> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
+            let policy = self.policy(&ctx.policy);
             // v4 parity: a Discord swap carries no "(via portal)" mark.
             let via_portal = origin.surface != Surface::Discord;
             let member = origin.actor.id().to_owned();
             let handle = service.as_origin(origin).expecting(expect);
             // Notices are already in the store's outbox, written with the change.
             match write {
-                RunWrite::Move { to } => handle.amend_run(run_id, to, &ctx.policy).await.map(drop),
-                RunWrite::Reschedule { to } => handle
-                    .reschedule_run(run_id, to, &ctx.policy)
-                    .await
-                    .map(drop),
+                RunWrite::Move { to } => handle.amend_run(run_id, to, &policy).await.map(drop),
+                RunWrite::Reschedule { to } => {
+                    handle.reschedule_run(run_id, to, &policy).await.map(drop)
+                }
                 RunWrite::MemberMove { to } => handle
-                    .member_amend_run(&member, run_id, to, &ctx.policy)
+                    .member_amend_run(&member, run_id, to, &policy)
                     .await
                     .map(drop),
                 RunWrite::Swap { with_id, version } => handle
-                    .swap_run_slots_at_version(run_id, &with_id, Some(version), &ctx.policy)
+                    .swap_run_slots_at_version(run_id, &with_id, Some(version), &policy)
                     .await
                     .map(drop),
                 RunWrite::Status(change) => handle
-                    .set_status(run_id, change, &ctx.policy.reminders)
+                    .set_status(run_id, change, &policy.reminders)
                     .await
                     .map(drop),
                 RunWrite::Rsvp { user_id, answer } => handle
@@ -488,7 +535,7 @@ where
                     .swap_participants(run_id, &remove, &add, via_portal, &ctx.directory)
                     .await
                     .map(drop),
-                RunWrite::Reset => handle.reset_to_fixed(run_id, &ctx.policy).await.map(drop),
+                RunWrite::Reset => handle.reset_to_fixed(run_id, &policy).await.map(drop),
             }
         })
     }
@@ -523,11 +570,12 @@ where
     ) -> WriteFuture<'a, DeclineRsvpResult<bool>> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
+            let policy = self.policy(&ctx.policy);
             let member = origin.actor.id().to_owned();
             service
                 .as_origin(origin)
                 .expecting(expect)
-                .member_answer_with_decline(run_id, &member, answer, decline, &ctx.policy)
+                .member_answer_with_decline(run_id, &member, answer, decline, &policy)
                 .await
         })
     }
@@ -540,9 +588,10 @@ where
     ) -> WriteFuture<'a, String> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
+            let policy = self.policy(&ctx.policy);
             service
                 .as_origin(origin)
-                .add_fixed_run_materialised(new, &ctx.policy)
+                .add_fixed_run_materialised(new, &policy)
                 .await
         })
     }
@@ -556,10 +605,11 @@ where
     ) -> WriteFuture<'a, ()> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
+            let policy = self.policy(&ctx.policy);
             service
                 .as_origin(origin)
                 .expecting(expect)
-                .apply_fixed_edit(&request, &ctx.directory, &ctx.policy)
+                .apply_fixed_edit(&request, &ctx.directory, &policy)
                 .await
                 .map(|_| ())
         })
@@ -574,9 +624,10 @@ where
     ) -> WriteFuture<'a, ()> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
+            let policy = self.policy(&ctx.policy);
             service
                 .as_origin(origin)
-                .pin_fixed_owner(fixed_id, pin, &ctx.directory, &ctx.policy)
+                .pin_fixed_owner(fixed_id, pin, &ctx.directory, &policy)
                 .await
                 .map(drop)
         })
@@ -592,10 +643,11 @@ where
     ) -> WriteFuture<'a, ()> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
+            let policy = self.policy(&ctx.policy);
             service
                 .as_origin(origin)
                 .expecting(expect)
-                .apply_fixed_patch_edit(&request, replay.identity(), &ctx.directory, &ctx.policy)
+                .apply_fixed_patch_edit(&request, replay.identity(), &ctx.directory, &policy)
                 .await
                 .map(|_| ())
         })
@@ -623,6 +675,7 @@ where
     ) -> WriteFuture<'a, usize> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
+            let policy = self.policy(&ctx.policy);
             let now = service.clock().now();
             let weeks = ctx
                 .policy
@@ -630,7 +683,7 @@ where
                 .map_err(kanade_domain::schedule::ScheduleError::from)?;
             service
                 .as_origin(origin)
-                .retire_fixed_run(fixed_id, &weeks, &ctx.policy.reminders)
+                .retire_fixed_run(fixed_id, &weeks, &policy.reminders)
                 .await
         })
     }
@@ -642,10 +695,8 @@ where
     ) -> WriteFuture<'a, Vec<String>> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
-            service
-                .as_origin(origin)
-                .materialise_weeks(&ctx.policy)
-                .await
+            let policy = self.policy(&ctx.policy);
+            service.as_origin(origin).materialise_weeks(&policy).await
         })
     }
 
@@ -657,9 +708,10 @@ where
     ) -> WriteFuture<'a, bool> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
+            let policy = self.policy(&ctx.policy);
             service
                 .as_origin(origin)
-                .settle_run(settle, &ctx.policy.reminders)
+                .settle_run(settle, &policy.reminders)
                 .await
         })
     }
@@ -673,16 +725,11 @@ where
     ) -> WriteFuture<'a, RevertOutcome> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
+            let policy = self.policy(&ctx.policy);
             let admin = origin.actor.id().to_owned();
             let held = StoreHeld(held);
             service
-                .rollback(
-                    &admin,
-                    origin.request_id,
-                    request,
-                    &ctx.policy.reminders,
-                    &held,
-                )
+                .rollback(&admin, origin.request_id, request, &policy.reminders, &held)
                 .await
         })
     }
@@ -696,8 +743,9 @@ where
         now: DateTime<Utc>,
     ) -> DecideFuture<'a, RequestPreview, RequestError> {
         Box::pin(async move {
+            let policy = self.policy(&ctx.policy);
             self.previewer(now)
-                .preview_request(actor, id, choices, &ctx.policy, &ctx.directory, &GATE)
+                .preview_request(actor, id, choices, &policy, &ctx.directory, &GATE)
                 .await
         })
     }
@@ -710,8 +758,9 @@ where
         now: DateTime<Utc>,
     ) -> DecideFuture<'a, ProposalPreview, ProposalError> {
         Box::pin(async move {
+            let policy = self.policy(&ctx.policy);
             self.previewer(now)
-                .preview_proposal(id, approver, &ctx.policy, &ctx.directory)
+                .preview_proposal(id, approver, &policy, &ctx.directory)
                 .await
         })
     }
@@ -727,6 +776,7 @@ where
     ) -> DecideFuture<'a, Approved, RequestError> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
+            let policy = self.policy(&ctx.policy);
             service
                 .approve_request_edited(
                     actor,
@@ -734,7 +784,7 @@ where
                     version,
                     choices,
                     edit,
-                    &ctx.policy,
+                    &policy,
                     &ctx.directory,
                     &GATE,
                 )
@@ -765,6 +815,7 @@ where
     ) -> DecideFuture<'a, (StoredDraft, bool), RequestError> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
+            let policy = self.policy(&ctx.policy);
             // Under the writer lock, so a concurrent retry cannot slip between.
             let replay = service
                 .store()
@@ -777,7 +828,7 @@ where
                     title,
                     spec,
                     Some(request_id),
-                    &ctx.policy,
+                    &policy,
                     &ctx.directory,
                     &GATE,
                 )
@@ -815,12 +866,14 @@ where
         id: &'a str,
         approver: &'a Approver,
         edit: Option<DateTime<Utc>>,
-        ctx: &'a WriteContext,
+        policy: &'a SchedulePolicy,
+        directory: &'a (dyn Directory + Sync),
     ) -> DecideFuture<'a, ProposalApproved, ProposalError> {
         Box::pin(async move {
             let mut service = self.service.lock().await;
+            let policy = self.policy(policy);
             service
-                .approve_proposal_at(id, approver, edit, &ctx.policy, &ctx.directory)
+                .approve_proposal_at(id, approver, edit, &policy, directory)
                 .await
         })
     }

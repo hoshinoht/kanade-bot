@@ -17,7 +17,7 @@ use tokio::time::{Instant, MissedTickBehavior};
 
 use crate::runtime::serve::{guild::watch_list, settings};
 use crate::{
-    app::{clock::Clock, config::SettingsChanged},
+    app::{clock::Clock, config::SettingsChanged, write::Writer},
     bot::{
         delivery::{
             DEFAULT_MAX_SENDS_PER_TICK, Delivery, DeliveryConfig, DeliveryError, LogAlerts,
@@ -34,8 +34,13 @@ use crate::{
 };
 use chrono::{DateTime, Utc};
 use kanade_domain::{
-    art::ArtSource, catalog::BossTable, ids::RandomIds, members::MemberStore,
-    notify::DEFAULT_MAX_NOTICE_AGE, notify::DeliveryJournal, settings::RuntimeSettings,
+    art::ArtSource,
+    catalog::BossTable,
+    ids::RandomIds,
+    members::MemberStore,
+    notify::{DEFAULT_MAX_NOTICE_AGE, DeliveryJournal, DeliveryTarget},
+    schedule::ReminderPolicy,
+    settings::RuntimeSettings,
 };
 use kanade_files::BossArt;
 use kanade_llm::{
@@ -110,6 +115,7 @@ impl TickStatus {
 /// Everything the tick loop owns.
 pub struct TickLoop<T> {
     pub store: Arc<SqliteStore>,
+    pub writer: Arc<dyn Writer>,
     pub transport: Arc<T>,
     pub cache: Arc<GuildCache>,
     pub roster: Arc<LiveRoster>,
@@ -226,8 +232,7 @@ pub fn card_kit(
     }
 }
 
-/// The delivery settings from startup (policy, which the API also fixes at
-/// startup) and the post channel and quiet mode from `settings`.
+/// The initial delivery settings, refreshed by the tick.
 pub fn delivery_config(
     instance_id: &str,
     policy: kanade_domain::schedule::SchedulePolicy,
@@ -284,13 +289,17 @@ impl<T: DiscordTransport> TickLoop<T> {
         let mut interval = tokio::time::interval(self.period);
         interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
         self.status.set(RUNNING);
+        let mut applied = None;
         loop {
             tokio::select! {
                 biased;
                 _ = stop.wait_for(|stop| *stop) => break,
                 _ = interval.tick() => {}
             }
-            self.refresh(&mut delivery.config).await;
+            if let Err(error) = self.refresh(&mut delivery.config, &mut applied).await {
+                tick_failed("reminder_timing", &error);
+                continue;
+            }
             let now = (self.clock)();
             if let Err(error) = delivery.drain_decline_notices(now).await {
                 tick_failed("decline", &error);
@@ -309,8 +318,29 @@ impl<T: DiscordTransport> TickLoop<T> {
 
     /// Settings and members edited through the portal take effect on the
     /// next tick; a failed read keeps the previous values.
-    async fn refresh(&self, config: &mut DeliveryConfig) {
+    async fn refresh(
+        &self,
+        config: &mut DeliveryConfig,
+        applied: &mut Option<ReminderPolicy>,
+    ) -> Result<(), DeliveryError> {
         if let Ok(settings) = settings::load(&self.store, &self.seeds).await {
+            let policy = settings.pings.reminder_policy(config.policy.zone());
+            if applied.as_ref() != Some(&policy) {
+                let claims = self.store.load_view().await?;
+                let held = claims
+                    .targets()
+                    .iter()
+                    .filter_map(|target| match target {
+                        DeliveryTarget::Reminder(id) => Some(id.clone()),
+                        _ => None,
+                    })
+                    .collect();
+                self.writer
+                    .reconcile_reminder_timing(&policy, &held)
+                    .await?;
+                config.policy.reminders = policy.clone();
+                *applied = Some(policy);
+            }
             config.post_channel_id = settings.posting.channel_id.clone();
             config.quiet_mode = settings.notifications.quiet_mode;
             config.run_lengths.clone_from(&settings.run_lengths);
@@ -326,6 +356,7 @@ impl<T: DiscordTransport> TickLoop<T> {
         if let Ok(rows) = self.store.list_members().await {
             self.roster.replace(rows);
         }
+        Ok(())
     }
 }
 

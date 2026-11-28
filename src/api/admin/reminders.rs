@@ -4,19 +4,17 @@
 //! (`cards::preview`). A row retired without posting has no card. Read only: no record is written, no heading
 //! is generated, no art is read and nothing goes to Discord. Difficulty marks are the ones serve listed at startup.
 //!
-//! `GET /api/admin/reminders/{id}/estimate.png`: the "Who carries" image a
-//! new post of that card attaches (redesigned day-of and countdown), drawn
-//! by the delivery chart code from the roster and the estimates stored now
-//! (never a lookup), under the tick's rules: none while a lookup includes a
-//! party member with no stored result, and "older than n days" on its "as
-//! of" line and alt text when the oldest reading is stale; `404` wherever
-//! the preview's `card.estimate` is null.
+//! `GET /api/admin/reminders/{id}/estimate.png`: the admin reminder view's
+//! "Who carries" chart, drawn from the roster and the estimates stored now.
+//! A lookup for a party member without a stored result hides the chart.
+//! The "as of" line and alt text mark the oldest reading when stale.
+//! The route returns `404` when the preview's `card.estimate` is null.
 
 use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    body::{Body, Bytes},
+    body::Body,
     extract::{Path as UrlPath, State, rejection::PathRejection},
     http::header,
     response::{IntoResponse, Response},
@@ -43,8 +41,8 @@ use crate::{
     cards::{
         Card, CardContext, HeaderSwitches,
         chart::{self, Chart},
-        estimates::{CachedEstimates, draw},
-        preview::{posted, record_key, reminder_card, reminder_chart, reminder_intent},
+        estimates::{CachedEstimates, chart_for, draw},
+        preview::{posted, record_key, reminder_card, reminder_intent},
         resolve_heading,
     },
 };
@@ -98,14 +96,8 @@ async fn estimate(
         return Err(ApiError::NOT_FOUND);
     };
     let chart = read(&site, &id).await?.chart.ok_or(ApiError::NOT_FOUND)?;
-    // The tick's own deadline and size cap; a card it leaves without the
-    // image has none here either.
-    let upload = draw(chart).await.map_err(|_| ApiError::UNAVAILABLE)?;
-    Ok((
-        [(header::CONTENT_TYPE, "image/png")],
-        Body::from(Bytes::from_owner(upload.bytes)),
-    )
-        .into_response())
+    let png = draw(chart).await.map_err(|_| ApiError::UNAVAILABLE)?;
+    Ok(([(header::CONTENT_TYPE, "image/png")], Body::from(png)).into_response())
 }
 
 /// One reminder as previewed: its row, whether Discord's copy is frozen,
@@ -118,8 +110,8 @@ struct Read<'a> {
     chart: Option<Chart>,
 }
 
-/// The share chart's port as serve wires the tick's: the roster and the
-/// estimates memory, while module `roster` and module `character_data`
+/// The share chart reads the roster and the estimates memory while
+/// module `roster` and module `character_data`
 /// with a scouter URL are on.
 fn estimates(state: &ApiState) -> Option<CachedEstimates<dyn CharacterRoster>> {
     let roster = state.characters.as_ref()?;
@@ -222,7 +214,7 @@ async fn read<'a>(site: &'a Site, id: &str) -> Result<Read<'a>, ApiError> {
         let stored = record.is_some_and(|record| record.heading.is_some());
         if let Some(built) = reminder_card(&content, &mentions, &cards, heading.as_deref()) {
             if let Some(port) = estimates(state) {
-                chart = reminder_chart(&built, &content, &cards, &port, now).await;
+                chart = chart_for(&content, &cards, &port, now).await;
             }
             card = Some((built, stored));
         }

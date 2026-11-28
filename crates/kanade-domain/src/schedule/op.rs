@@ -2,6 +2,8 @@
 //! implementation [`apply_op`]. The scheduler service's methods and draft
 //! replay both go through it.
 
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, Utc};
 use chrono_tz::Tz;
 
@@ -17,7 +19,10 @@ use super::mutate::{
 use super::notice::{Notice, NoticeChange, Outcome};
 use super::policy::SchedulePolicy;
 use super::policy::utc_instant;
-use super::reminders::{ReminderPolicy, ensure_reminders, reconcile_day_of, refresh_run_reminders};
+use super::reminders::{
+    ReminderPolicy, ensure_reminders, reconcile_day_of, reconcile_reminder_timing,
+    refresh_run_reminders,
+};
 use super::roster::RunState;
 use super::rsvp::{ReactionResult, apply_reaction, derive_run_status};
 use super::run::{
@@ -124,6 +129,10 @@ pub enum Op<'a> {
     },
     ReconcileDayOf {
         policy: &'a ReminderPolicy,
+    },
+    ReconcileReminderTiming {
+        policy: &'a ReminderPolicy,
+        held: &'a BTreeSet<String>,
     },
     MaterialiseWeeks {
         policy: &'a SchedulePolicy,
@@ -410,6 +419,10 @@ pub fn apply_op(
         ))),
         Op::ReconcileDayOf { policy } => {
             quiet(OpResult::Count(reconcile_day_of(draft, policy, now)?))
+        }
+        Op::ReconcileReminderTiming { policy, held } => {
+            reconcile_reminder_timing(draft, ids, policy, held, now)?;
+            quiet(OpResult::Done)
         }
         Op::FinishRun { run_id } => quiet(OpResult::Changed(finish_run(draft, run_id)?)),
         Op::SettleRun { settle, policy } => quiet(OpResult::Changed(settle_run(

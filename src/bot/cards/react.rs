@@ -284,15 +284,27 @@ where
                 let mut problems: Vec<String> = Vec::new();
                 let mut stale = false;
                 for card in cards {
-                    let error = match service
-                        .approve_proposal(
-                            &card.proposal_id,
-                            &approver,
-                            &self.settings.policy,
-                            &*self.directory,
-                        )
-                        .await
-                    {
+                    let result = if let Some(writer) = &self.writer {
+                        writer
+                            .approve_proposal(
+                                &card.proposal_id,
+                                &approver,
+                                None,
+                                &self.settings.policy,
+                                &*self.directory,
+                            )
+                            .await
+                    } else {
+                        service
+                            .approve_proposal(
+                                &card.proposal_id,
+                                &approver,
+                                &self.settings.policy,
+                                &*self.directory,
+                            )
+                            .await
+                    };
+                    let error = match result {
                         Ok(done) => {
                             approved.push(done);
                             continue;

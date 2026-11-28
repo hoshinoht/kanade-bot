@@ -260,6 +260,8 @@ fn bindings() -> String {
         // Config
         .add::<config::ConfigView>()
         .add::<config::Pings>()
+        .add::<config::PingPreview>()
+        .add::<config::PingPreviewRow>()
         .add::<config::Watching>()
         .add::<config::Rate>()
         .add::<config::Chatbot>()

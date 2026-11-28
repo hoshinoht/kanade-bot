@@ -48,7 +48,7 @@
         "content": { "type": "string" },
         "estimate": {
           "oneOf": [{ "$ref": "#/$defs/EstimateImage" }, { "type": "null" }],
-          "description": "The \"Who carries\" image a new post attaches between the text and the embeds (day-of and countdown cards). null: another kind, or the roster or cached estimates off."
+          "description": "The admin-only \"Who carries\" chart for day-of and countdown cards. null when the chart is unavailable."
         },
         "color": { "type": "string", "pattern": "^#[0-9a-f]{6}$" },
         "title": { "$ref": "common.json#/$defs/NullableString" },
@@ -72,7 +72,7 @@
       "required": ["url", "alt", "width", "height"],
       "properties": {
         "url": { "type": "string", "pattern": "^/api/admin/reminders/[^/]+/estimate\\.png$" },
-        "alt": { "type": "string", "minLength": 1, "maxLength": 1024, "description": "The attachment's description: the same facts by IGN." },
+        "alt": { "type": "string", "minLength": 1, "maxLength": 1024, "description": "The chart's alt text with estimates by IGN." },
         "width": { "type": "integer", "minimum": 1, "description": "CSS px; the PNG is drawn at 2x." },
         "height": { "type": "integer", "minimum": 1 }
       }

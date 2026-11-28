@@ -4,6 +4,8 @@
 //! already behind the clock when written is stored as sent, so a restart or a
 //! late edit never produces a due ping for a slot that has passed.
 
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, FixedOffset, NaiveTime, TimeDelta, Utc};
 use chrono_tz::Tz;
 
@@ -163,6 +165,45 @@ pub fn refresh_run_reminders(
 ) -> Result<(), ScheduleError> {
     if draft.run(run_id).is_some() {
         ensure_reminders(draft, ids, run_id, policy, now, true)?;
+    }
+    Ok(())
+}
+
+/// Apply a new reminder timetable to upcoming runs while preserving messages
+/// already delivered and keeping any unresolved delivery claim intact.
+pub fn reconcile_reminder_timing(
+    draft: &mut Draft,
+    ids: &mut impl IdGenerator,
+    policy: &ReminderPolicy,
+    held: &BTreeSet<String>,
+    now: DateTime<Utc>,
+) -> Result<(), ScheduleError> {
+    for run in draft
+        .runs(None)
+        .into_iter()
+        .filter(|run| run.datetime > now)
+    {
+        let specs = reminder_specs(run.datetime.fixed_offset(), run.status, policy)?;
+        let rows = draft.reminders(&run.id);
+        for row in &rows {
+            if row.sent_at.is_none()
+                && row.kind.starts_with(COUNTDOWN_PREFIX)
+                && !held.contains(&row.id)
+                && specs.iter().all(|spec| spec.kind != row.kind)
+            {
+                draft.delete_reminder(&row.id);
+            }
+        }
+        for spec in specs {
+            let fire_at = spec.fire_at.to_utc();
+            if let Some(row) = rows.iter().find(|row| row.kind == spec.kind) {
+                if row.fire_at != fire_at && !held.contains(&row.id) {
+                    draft.reschedule_unposted_reminder(&row.id, fire_at, now);
+                }
+            } else if fire_at > now {
+                draft.add_reminder(ids, &run.id, &spec.kind, fire_at, None);
+            }
+        }
     }
     Ok(())
 }

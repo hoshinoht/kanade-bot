@@ -42,7 +42,6 @@ use crate::bot::commands::{
     DebugCards, HeaderNote, HeaderRequest, HeaderTrialKind, HeaderTrials, PingRequest, PortFuture,
     TestKind, TestPosted, TestReport, TestSubject,
 };
-use crate::cards::estimates::attach_chart;
 use crate::cards::text::local_day;
 use crate::cards::{
     self, CardContext, CardKit, HeaderKind, PhraseKind, TrialOrigin, Verdict, fetch_art,
@@ -404,9 +403,7 @@ where
                 .ok_or_else(|| format!("no {} card", kind.as_str()))?;
             let card = card.prefixed(TEST_PREFIX);
             let pictures = fetch_art(self.cards.art.as_ref(), &card, true).await;
-            let mut message = card.message(mentioned, &pictures);
-            attach_chart(&mut message, &content, &ctx, &self.cards, (self.now)()).await;
-            return Ok(message);
+            return Ok(card.message(mentioned, &pictures));
         }
         let run = shown.run.ok_or("no run to render")?;
         let text = if kind == TestKind::Decline {

@@ -705,9 +705,12 @@ test.describe('config sections save', () => {
     while ((await removes.count()) > 0) await removes.first().click();
     // A typed, un-added value is part of the draft, as the comma field was.
     await panel.getByRole('textbox', { name: 'Add a countdown (minutes)' }).fill('45, 10');
+    const forecast = page.waitForResponse((response) => response.url().endsWith('/api/admin/config/pings/preview'));
+    await panel.getByRole('button', { name: 'Preview audience' }).click();
+    expect((await forecast).ok()).toBe(true);
+    await expect(panel.getByRole('status').filter({ hasText: 'Next 7 days' })).toBeVisible();
     await panel.getByRole('button', { name: 'Save pings', exact: true }).click();
-    // The server applies pings on restart; the toast says so rather than claiming a re-place.
-    await expect(toast(page, 'Pings saved; they take effect when the bot restarts.')).toBeVisible();
+    await expect(toast(page, 'Pings saved. The bot applies them on its next tick.')).toBeVisible();
     await expect(panel.getByRole('textbox', { name: 'Morning ping' })).toHaveValue('08:30');
   });
 

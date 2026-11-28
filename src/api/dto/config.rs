@@ -60,6 +60,26 @@ pub struct Pings {
     pub countdown_minutes: Vec<u32>,
 }
 
+#[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct PingPreview {
+    pub time_zone: String,
+    pub through: String,
+    pub reminders: Vec<PingPreviewRow>,
+    pub skipped_mornings: usize,
+    pub unavailable: usize,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct PingPreviewRow {
+    pub at: String,
+    pub countdown_minutes: Option<i32>,
+    pub channel: String,
+    pub run_count: usize,
+    pub members: Vec<String>,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Watching {

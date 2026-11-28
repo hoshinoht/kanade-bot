@@ -292,7 +292,7 @@ pub async fn approve(
     };
     match state
         .writer
-        .approve_proposal(&id, &approver, edit, &ctx)
+        .approve_proposal(&id, &approver, edit, &ctx.policy, &ctx.directory)
         .await
     {
         Ok(done) => {

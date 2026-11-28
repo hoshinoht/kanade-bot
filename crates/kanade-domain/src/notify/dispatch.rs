@@ -33,6 +33,8 @@ pub enum SuppressReason {
     Stale,
     /// Neither `day_of` nor a readable `countdown_M`.
     UnknownKind,
+    /// Everyone on the run already has an attendance answer.
+    NobodyWaiting,
 }
 
 /// What one due reminder becomes.
@@ -140,7 +142,7 @@ pub struct DispatchPlan {
     pub queued: Vec<Queued>,
 }
 
-type DayOfEntry<'a> = (&'a Reminder, &'a Run);
+type DayOfEntry<'a> = (&'a Reminder, &'a Run, Vec<String>);
 /// Day-of rows sharing one home channel key (`None` = no home channel).
 type DayOfGroup<'a> = (Option<&'a str>, Vec<DayOfEntry<'a>>);
 
@@ -220,21 +222,17 @@ fn day_of(
     mut entries: Vec<DayOfEntry<'_>>,
 ) {
     // Stable, so equal start times keep due order.
-    entries.sort_by_key(|(_, run)| run.datetime);
-    let runs: Vec<&Run> = entries.iter().map(|(_, run)| *run).collect();
+    entries.sort_by_key(|(_, run, _)| run.datetime);
+    let runs: Vec<&Run> = entries.iter().map(|(_, run, _)| *run).collect();
     let Some(to) = destination(input, home, &runs) else {
         plan.queued.push(Queued {
-            reminder_ids: entries.iter().map(|(row, _)| row.id.clone()).collect(),
+            reminder_ids: entries.iter().map(|(row, _, _)| row.id.clone()).collect(),
             home_channel_id: home.map(str::to_owned),
         });
         return;
     };
     // The morning ping names only members whose answer is unknown.
-    let unknown: Vec<Vec<String>> = runs
-        .iter()
-        .map(|run| morning_mentions(&states(input, run)))
-        .collect();
-    let candidates = everyone_on(unknown.iter().map(Vec::as_slice));
+    let candidates = everyone_on(entries.iter().map(|(_, _, unknown)| unknown.as_slice()));
     let mentions = resolve_mentions(input.members, &candidates, &PingKind::DayOf);
     let intent = NotificationIntent {
         effect: EffectKind::Reminder,
@@ -242,7 +240,7 @@ fn day_of(
         channel_id: to.channel_id,
         targets: entries
             .iter()
-            .map(|(row, _)| DeliveryTarget::Reminder(row.id.clone()))
+            .map(|(row, _, _)| DeliveryTarget::Reminder(row.id.clone()))
             .collect(),
         mentions: gate(input, &mentions),
         content: IntentContent::DayOf {
@@ -267,10 +265,23 @@ pub fn plan_dispatch(input: &DispatchInput<'_>) -> DispatchPlan {
                 reason,
             }),
             (ReminderClass::DayOf, Some(owner)) => {
+                let unknown = morning_mentions(&states(input, owner));
+                if unknown.is_empty()
+                    && !input
+                        .journal
+                        .holds(&DeliveryTarget::Reminder(reminder.id.clone()))
+                {
+                    plan.retire.push(Retirement {
+                        reminder_id: reminder.id.clone(),
+                        reason: SuppressReason::NobodyWaiting,
+                    });
+                    continue;
+                }
                 let home = owner.channel_id.as_deref();
+                let entry = (reminder, owner, unknown);
                 match groups.iter_mut().find(|(key, _)| *key == home) {
-                    Some((_, entries)) => entries.push((reminder, owner)),
-                    None => groups.push((home, vec![(reminder, owner)])),
+                    Some((_, entries)) => entries.push(entry),
+                    None => groups.push((home, vec![entry])),
                 }
             }
             (ReminderClass::Countdown { minutes }, Some(owner)) => {

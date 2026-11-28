@@ -56,6 +56,10 @@ impl GuildCache {
 
 /// Text and announcement channels (discord.py `text_channels`), by position.
 impl ChannelList for GuildCache {
+    fn can_post(&self, id: &str) -> bool {
+        parse_id(id).is_some_and(|id| self.can_send(id))
+    }
+
     fn channels(&self) -> Vec<ChannelEntry> {
         let mut text: Vec<CachedChannel> = GuildCache::channels(self)
             .into_iter()
@@ -144,7 +148,7 @@ impl ChannelDirectory for GuildCache {
 
 impl PostDirectory for GuildCache {
     fn is_reachable(&self, channel_id: &str) -> bool {
-        parse_id(channel_id).is_some_and(|id| self.can_send(id))
+        self.can_post(channel_id)
     }
 }
 

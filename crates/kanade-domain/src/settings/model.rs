@@ -475,13 +475,19 @@ impl RuntimeSettings {
     /// The schedule policy in the guild `zone` (environment-only).
     pub fn schedule_policy(&self, zone: Tz) -> SchedulePolicy {
         SchedulePolicy::new(
-            ReminderPolicy {
-                zone,
-                ping_time: self.pings.day_of_ping_time,
-                countdowns: self.pings.countdown_minutes.clone(),
-            },
+            self.pings.reminder_policy(zone),
             self.schedule.reset_weekday,
             self.schedule.reset_time,
         )
+    }
+}
+
+impl Pings {
+    pub fn reminder_policy(&self, zone: Tz) -> ReminderPolicy {
+        ReminderPolicy {
+            zone,
+            ping_time: self.day_of_ping_time,
+            countdowns: self.countdown_minutes.clone(),
+        }
     }
 }

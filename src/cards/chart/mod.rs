@@ -1,8 +1,7 @@
-//! The estimate share chart ("Who carries") of a redesigned day-of or
-//! countdown card: per run, one 100% bar per boss split between the party
+//! The estimate share chart ("Who carries") in the admin reminder view:
+//! per run, one 100% bar per boss split between the party
 //! members by their cached effective % (party order, numbered, never a 0%
-//! part), as a PNG posted with the card and never re-rendered. Labels are
-//! IGNs only, so the bundled Latin fonts always have the glyphs.
+//! part). Labels use IGNs, which the bundled Latin fonts cover.
 
 mod raster;
 mod svg;
@@ -13,9 +12,7 @@ use kanade_domain::chardata::PartyShares;
 pub use raster::{RasterError, SCALE, png};
 pub use svg::{Drawn, MAX_BARS, WIDTH, svg};
 
-/// The attachment's file name.
-pub const FILENAME: &str = "estimate.png";
-/// Discord's cap on an attachment description.
+/// Maximum length of the chart's alt text.
 const MAX_ALT: usize = 1024;
 
 /// One run's block.
@@ -33,7 +30,7 @@ pub struct ChartRun {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Chart {
     pub runs: Vec<ChartRun>,
-    /// `Tue 29 Sep 08:41`: the oldest reading drawn, else the post time.
+    /// `Tue 29 Sep 08:41`: the oldest reading drawn, else the preview time.
     pub as_of: String,
     /// The saved `estimate_days` while the oldest reading is at least that
     /// old (see [`as_of()`]); `None` while fresh.
@@ -52,7 +49,7 @@ pub fn as_of(chart: &Chart) -> String {
     }
 }
 
-/// The attachment's description: the same facts by IGN.
+/// The chart's alt text with estimates by IGN.
 pub fn alt(chart: &Chart) -> String {
     let runs: Vec<String> = chart
         .runs

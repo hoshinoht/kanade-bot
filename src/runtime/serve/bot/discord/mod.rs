@@ -336,7 +336,8 @@ where
             Some(Arc::clone(&decline_retraction)),
             cards.clone(),
         )
-        .with_run_ends(composition.run_ends_source()),
+        .with_run_ends(composition.run_ends_source())
+        .with_writer(Arc::clone(&composition.writer)),
     );
     #[cfg(feature = "web")]
     {
@@ -613,6 +614,7 @@ where
     }));
     let tick = TickLoop {
         store: Arc::clone(&store),
+        writer: Arc::clone(&composition.writer),
         transport: Arc::clone(&transport),
         cache: Arc::clone(&cache),
         roster: Arc::clone(&roster),

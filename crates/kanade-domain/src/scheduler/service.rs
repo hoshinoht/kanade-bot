@@ -676,6 +676,16 @@ impl<S: ScheduleStore, I: IdSource, C: Clock> Attributed<'_, S, I, C> {
         ))
     }
 
+    pub async fn reconcile_reminder_timing(
+        self,
+        policy: &ReminderPolicy,
+        held: &BTreeSet<String>,
+    ) -> SchedulerResult<()> {
+        self.apply(Scope::All, Op::ReconcileReminderTiming { policy, held })
+            .await?;
+        Ok(())
+    }
+
     /// v5 (run completion): mark one live run done at its cutoff, without a
     /// notice; `false` when it was no longer live.
     pub async fn finish_run(self, run_id: &str) -> SchedulerResult<bool> {
@@ -1298,6 +1308,10 @@ fn op_digest(op: &Op<'_>) -> SchedulerResult<String> {
             fire_at,
         } => digest("reschedule_unposted_reminder", &(reminder_id, fire_at)),
         Op::ReconcileDayOf { .. } => digest("reconcile_day_of", &()),
+        Op::ReconcileReminderTiming { policy, .. } => digest(
+            "reconcile_reminder_timing",
+            &(policy.ping_time, &policy.countdowns),
+        ),
         Op::MaterialiseWeeks { .. } => digest("materialise_weeks", &()),
         Op::SetStatus { run_id, change, .. } => digest("set_status", &(run_id, change)),
         Op::AmendRun { run_id, to, .. } => digest("amend_run", &(run_id, to)),

@@ -1473,15 +1473,14 @@ inline: boolean, };
 
 /**
  * A reminder card as the bot posts it: the message text (mentions as
- * `<@id>`), the estimate image beneath it, its first embed and any
- * further ones (the day-of card has one per run). Art is a same-origin
- * `/art/` URL.
+ * `<@id>`), its first embed and any further ones (the day-of card has one
+ * per run), with a separate estimate image for admins. Art is a
+ * same-origin `/art/` URL.
  */
 export type CardPreview = { content: string, 
 /**
- * The "Who carries" image a new post attaches between the text and
- * the embeds; `None` for other kinds and while the roster or cached
- * estimates are off.
+ * The admin-only "Who carries" chart for day-of and countdown cards.
+ * `None` when the chart is unavailable.
  */
 estimate: EstimateImage | null, 
 /**
@@ -1508,8 +1507,7 @@ export type EmbedPreview = {
 color: string, title: string | null, description: string | null, fields: Array<CardField>, footer: string | null, thumbnail: string | null, image: string | null, };
 
 /**
- * The estimate share chart of a previewed card, drawn from the estimates
- * cached now by the delivery code that posts it.
+ * The estimate share chart for the previewed runs, drawn from cached readings.
  */
 export type EstimateImage = { 
 /**
@@ -1517,7 +1515,7 @@ export type EstimateImage = {
  */
 url: string, 
 /**
- * The attachment's description: the same facts by IGN.
+ * The chart's alt text with estimates by IGN.
  */
 alt: string, 
 /**
@@ -1704,6 +1702,10 @@ last_digest: LastDigest | null,
 character_data?: CharacterDataHealth, };
 
 export type Pings = { day_of_ping_time: string, countdown_minutes: Array<number>, };
+
+export type PingPreview = { time_zone: string, through: string, reminders: Array<PingPreviewRow>, skipped_mornings: number, unavailable: number, };
+
+export type PingPreviewRow = { at: string, countdown_minutes: number | null, channel: string, run_count: number, members: Array<string>, };
 
 export type Watching = { paused: boolean, extract_enabled: boolean, 
 /**

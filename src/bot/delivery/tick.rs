@@ -35,7 +35,6 @@ use super::notices::NoticeReport;
 use super::owner_requests::OwnerRequestReport;
 use super::ports::{FixedClock, IdsRef};
 use super::run_prompts::RunPromptReport;
-use crate::cards::estimates::attach_chart;
 use crate::cards::render::{render, unrendered};
 use crate::cards::{CardContext, CardKit, resolve_heading};
 use crate::{
@@ -53,8 +52,8 @@ use kanade_domain::history::{
 use kanade_domain::members::Directory;
 use kanade_domain::notify::{
     ChannelDirectory, DeliveryJournal, DeliverySettings, DigestAction, DigestLog,
-    DigestPhraseStore, DigestPostInput, DigestSend, DispatchInput, JournalError, Lease,
-    NoticeOutbox, NotificationIntent, Queued, RecordReason, Recovery, ReminderCardStore,
+    DigestPhraseStore, DigestPostInput, DigestSend, DispatchInput, IntentContent, JournalError,
+    Lease, NoticeOutbox, NotificationIntent, Queued, RecordReason, Recovery, ReminderCardStore,
     SendDisposition, WeekReset, plan_digest_post, plan_digest_tick, plan_dispatch,
     retire_digests_before,
 };
@@ -1107,15 +1106,13 @@ where
                     };
                     let heading =
                         resolve_heading(&record, &send.intent.content, &ctx, self.cards.switches());
-                    let mut message = render(
+                    render(
                         &send.intent,
                         &ctx,
                         heading.as_deref(),
                         self.cards.art.as_ref(),
                     )
-                    .await;
-                    attach_chart(&mut message, &send.intent.content, &ctx, &self.cards, now).await;
-                    message
+                    .await
                 }
                 SendDisposition::Suppressed => unrendered(),
             };
@@ -1138,6 +1135,21 @@ where
                 claimed += 1;
             }
             let outcome = settle(result)?;
+            if matches!(&outcome, SendOutcome::Bound(_)) {
+                let (kind, minutes) = match &send.intent.content {
+                    IntentContent::DayOf { .. } => ("day_of", None),
+                    IntentContent::Countdown { minutes, .. } => ("countdown", Some(*minutes)),
+                    _ => unreachable!("dispatch only plans reminders"),
+                };
+                kanade_log::log!(
+                    info,
+                    "reminder_delivered",
+                    kind,
+                    countdown_minutes = minutes,
+                    reminders = 1,
+                    mentions = message.allowed_mentions.users.len(),
+                );
+            }
             report.sends.push(SendReport {
                 intent: send.intent,
                 outcome,

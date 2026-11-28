@@ -6,17 +6,12 @@
 //!   (`plan_dispatch`, at the reminder's fire time) with the stored record's
 //!   heading when one exists, else the seed line ([`reminder_intent`]).
 //!
-//! Both end in `cards::build`, as `render` and the refresh edit do. The
-//! estimate chart a new post attaches comes from the tick's own
-//! [`super::estimates::chart_for`] ([`reminder_chart`]): roster and estimates-memory
-//! reads and CPU only.
+//! Both end in `cards::build`, as `render` and the refresh edit do.
 
 use std::collections::BTreeSet;
 
 use chrono::{DateTime, Utc};
 
-use crate::cards::chart::Chart;
-use crate::cards::estimates::{PartyEstimates, chart_for, shows_files};
 use crate::cards::{self, Card, CardContext};
 use kanade_domain::attendance::{countdown_mentions, morning_mentions};
 use kanade_domain::members::Directory;
@@ -44,7 +39,7 @@ const PREVIEW_CHANNEL: &str = "preview";
 /// the reminder and the other unsent rows firing at the same instant (the
 /// tick posts them together, so a day-of card groups them). `None` when the
 /// row is unknown or already sent, or would be retired without a message
-/// (cancelled run, unknown kind).
+/// (including a morning reminder whose run has no unknown answers).
 pub fn reminder_intent(
     schedule: &ScheduleSnapshot,
     reminder_id: &str,
@@ -106,22 +101,6 @@ pub fn reminder_card(
     heading: Option<&str>,
 ) -> Option<Card> {
     cards::build(content, ctx, heading, mentions)
-}
-
-/// The chart a new post of `card` (built from `content`) attaches, as the
-/// tick decides it (`attach_chart`): `None` for a card with nowhere to
-/// show a file and wherever [`chart_for`] draws none.
-pub async fn reminder_chart(
-    card: &Card,
-    content: &IntentContent,
-    ctx: &CardContext<'_>,
-    port: &dyn PartyEstimates,
-    now: DateTime<Utc>,
-) -> Option<Chart> {
-    if !shows_files(Some(&card.content), &card.components) {
-        return None;
-    }
-    chart_for(content, ctx, port, now).await
 }
 
 /// What a posted card shows: its record's kind over the runs it was posted

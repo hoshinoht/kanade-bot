@@ -1,7 +1,6 @@
 //! The estimate share chart: the SVG pinned against stored copies of the
 //! approved board's fixtures, the PNG decoded for size and palette, and the
-//! image on day-of and countdown posts (never on an edit, left off when
-//! anything fails).
+//! chart for the admin reminder view.
 //!
 //! `KANADE_WRITE_CHART=1` rewrites the stored SVGs; `KANADE_CHART_PNG_DIR`
 //! also writes the rendered PNGs there for a visual check.
@@ -11,13 +10,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use chrono::{TimeDelta, TimeZone, Utc};
+use kanade::bot::commands::{DebugCards, TestKind, TestPosted};
 use kanade::cards::chart::{self, Chart, ChartRun, SCALE};
 use kanade::cards::estimates::{
-    CachedEstimates, EstimateFuture, IgnFuture, MAX_ATTACHMENTS, PartyEstimates, RunEstimate,
-    attach_chart, chart_for, read_estimates,
+    CachedEstimates, EstimateFuture, IgnFuture, PartyEstimates, RunEstimate, chart_for, draw,
+    read_estimates,
 };
-use kanade::cards::{self, CardArt, CardContext, CardKit, V2Kit, redesign};
-use kanade::discord::transport::{OutgoingMessage, Upload, legacy_rows};
+use kanade::cards::{CardContext, CardKit, V2Kit};
 use kanade_chardata::character_data::{CharacterData, RosterSide, Timing};
 use kanade_chardata::scouter::{Card, Combined, Member};
 use kanade_domain::catalog::BossTable;
@@ -30,7 +29,7 @@ use resvg::tiny_skia::Pixmap;
 
 use super::{KALOS, MALEFIC, countdown, day_of, members, redesigned_v5, week};
 use crate::cards::{answer, art_dir, catalog, created, edits, kit, refresher, seed_day_of, world};
-use crate::scenarios::{self, now};
+use crate::scenarios::{self, HOME, now};
 use crate::support;
 
 fn carrier(ign: &str, crit: bool, effective: &[f64]) -> Carrier {
@@ -686,36 +685,10 @@ fn port() -> Arc<dyn PartyEstimates> {
     ]))
 }
 
-fn charted(kit: CardKit) -> CardKit {
-    CardKit {
-        estimates: Some(port()),
-        ..kit
-    }
-}
-
-fn post() -> OutgoingMessage {
-    OutgoingMessage {
-        content: Some("📅 **Today**".into()),
-        embeds: Vec::new(),
-        allowed_mentions: kanade::discord::mentions::none(),
-        reply_to: None,
-        attachments: Vec::new(),
-        components: Vec::new(),
-    }
-}
-
-fn png_upload(message: &OutgoingMessage) -> Option<&Upload> {
-    message
-        .attachments
-        .iter()
-        .find(|upload| upload.filename == chart::FILENAME)
-}
-
 #[tokio::test]
-async fn redesigned_day_of_and_countdown_posts_carry_the_chart() {
+async fn day_of_and_countdown_charts_use_the_cached_party() {
     let (schedule, roster, table) = (week(), members(), catalog());
     let ctx = redesigned_v5(&schedule, &roster, &table);
-    let kit = charted(CardKit::default());
     let at = Utc.with_ymd_and_hms(2026, 9, 9, 1, 0, 0).unwrap();
 
     let both = chart_for(&day_of(&[KALOS, MALEFIC]), &ctx, &*port(), at)
@@ -727,18 +700,11 @@ async fn redesigned_day_of_and_countdown_posts_carry_the_chart() {
     assert_eq!(both.as_of, "Wed 9 Sep 08:41");
     assert!(!both.portal, "no portal link without one");
 
-    let mut message = post();
-    attach_chart(&mut message, &countdown(KALOS), &ctx, &kit, at).await;
-    let upload = png_upload(&message).expect("the chart");
-    assert!(upload.bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
-    assert!(
-        upload
-            .description
-            .as_deref()
-            .is_some_and(|alt| alt.contains("XKalos 140.4%, AsahiDK 28%")),
-        "{:?}",
-        upload.description
-    );
+    let chart = chart_for(&countdown(KALOS), &ctx, &*port(), at)
+        .await
+        .expect("a chart");
+    assert!(chart::alt(&chart).contains("XKalos 140.4%, AsahiDK 28%"));
+    assert!(draw(chart).await.unwrap().starts_with(b"\x89PNG\r\n\x1a\n"));
 
     // Nobody with a reading still draws "no estimate yet".
     let mut none = kalos();
@@ -759,16 +725,13 @@ async fn redesigned_day_of_and_countdown_posts_carry_the_chart() {
     );
     assert!(chart::svg(&chart).svg.contains("no estimate yet"));
 
-    let portal = CardKit {
-        v2: V2Kit {
-            portal: Some("https://portal.example".into()),
-            portal_open: Some(Arc::new(|| true)),
-            ..V2Kit::default()
-        },
-        ..kit.clone()
+    let portal = V2Kit {
+        portal: Some("https://portal.example".into()),
+        portal_open: Some(Arc::new(|| true)),
+        ..V2Kit::default()
     };
-    let ctx_portal = kanade::cards::CardContext {
-        v2: Some(&portal.v2),
+    let ctx_portal = CardContext {
+        v2: Some(&portal),
         ..ctx
     };
     assert!(
@@ -780,70 +743,21 @@ async fn redesigned_day_of_and_countdown_posts_carry_the_chart() {
 }
 
 #[tokio::test]
-async fn unset_ports_and_failures_post_without_it() {
+async fn the_chart_skips_missing_runs_and_requires_readable_parties() {
     let (schedule, roster, table) = (week(), members(), catalog());
     let ctx = redesigned_v5(&schedule, &roster, &table);
     let at = Utc.with_ymd_and_hms(2026, 9, 9, 1, 0, 0).unwrap();
-    let attached = |message: &OutgoingMessage| png_upload(message).is_some();
-
-    let mut message = post();
-    attach_chart(
-        &mut message,
-        &day_of(&[KALOS]),
-        &ctx,
-        &CardKit::default(),
-        at,
-    )
-    .await;
-    assert!(!attached(&message), "estimates off");
-
-    // A party that can't be read (the port's failure) leaves it off.
-    let failing = CardKit {
-        estimates: Some(Arc::new(Fixed(Vec::new()))),
-        ..CardKit::default()
-    };
-    attach_chart(&mut message, &day_of(&[KALOS]), &ctx, &failing, at).await;
-    assert!(!attached(&message), "unreadable party");
+    let failing = Fixed(Vec::new());
     assert!(
-        chart_for(&day_of(&[KALOS, MALEFIC]), &ctx, &*port(), at)
+        chart_for(&day_of(&[KALOS]), &ctx, &failing, at)
+            .await
+            .is_none()
+    );
+    assert!(
+        chart_for(&day_of(&[KALOS, "gone"]), &ctx, &*port(), at)
             .await
             .is_some()
     );
-    attach_chart(
-        &mut message,
-        &day_of(&[KALOS, "gone"]),
-        &ctx,
-        &CardKit {
-            estimates: Some(Arc::new(Fixed(vec![(KALOS.into(), estimate(kalos()))]))),
-            ..CardKit::default()
-        },
-        at,
-    )
-    .await;
-    assert!(
-        attached(&message),
-        "a missing run is skipped as the card skips it"
-    );
-
-    // Discord's ten files: full, and the chart is left off.
-    let mut full = post();
-    full.attachments = (0..MAX_ATTACHMENTS)
-        .map(|index| Upload {
-            filename: format!("art-{index}.png"),
-            bytes: Arc::from(&b"art"[..]),
-            description: None,
-        })
-        .collect();
-    attach_chart(
-        &mut full,
-        &day_of(&[KALOS]),
-        &ctx,
-        &charted(CardKit::default()),
-        at,
-    )
-    .await;
-    assert_eq!(full.attachments.len(), MAX_ATTACHMENTS);
-    assert!(!attached(&full));
 
     // Kinds without runs never chart.
     let digest = kanade_domain::notify::IntentContent::Plain;
@@ -851,9 +765,9 @@ async fn unset_ports_and_failures_post_without_it() {
 }
 
 /// One stale run marks the whole card's chart: the "as of" line and the
-/// posted PNG's description say "older than n days". Fresh, neither does.
+/// image's alt text say "older than n days". Fresh, neither does.
 #[tokio::test]
-async fn a_stale_reading_marks_the_posted_chart_and_its_description() {
+async fn a_stale_reading_marks_the_chart_and_its_alt_text() {
     let (schedule, roster, table) = (week(), members(), catalog());
     let ctx = redesigned_v5(&schedule, &roster, &table);
     let at = Utc.with_ymd_and_hms(2026, 9, 9, 1, 0, 0).unwrap();
@@ -881,11 +795,7 @@ async fn a_stale_reading_marks_the_posted_chart_and_its_description() {
         drawn.contains("as of Wed 9 Sep 08:41 · older than 7 days"),
         "{drawn}"
     );
-    let stale_kit = CardKit {
-        estimates: Some(Arc::new(stale())),
-        ..CardKit::default()
-    };
-    let alt = described(&content, &ctx, &stale_kit, at).await;
+    let alt = chart::alt(&chart);
     assert!(
         alt.ends_with(". As of Wed 9 Sep 08:41 · older than 7 days."),
         "{alt}"
@@ -894,28 +804,13 @@ async fn a_stale_reading_marks_the_posted_chart_and_its_description() {
     let fresh = chart_for(&content, &ctx, &*port(), at).await.unwrap();
     assert_eq!(fresh.older_than, None);
     assert!(!chart::svg(&fresh).svg.contains("older than"));
-    let alt = described(&content, &ctx, &charted(CardKit::default()), at).await;
+    let alt = chart::alt(&fresh);
     assert!(alt.ends_with(". As of Wed 9 Sep 08:41."), "{alt}");
 }
 
-/// The description of the chart a new post of `content` carries.
-async fn described(
-    content: &kanade_domain::notify::IntentContent,
-    ctx: &CardContext<'_>,
-    kit: &CardKit,
-    at: chrono::DateTime<Utc>,
-) -> String {
-    let mut message = post();
-    attach_chart(&mut message, content, ctx, kit, at).await;
-    png_upload(&message)
-        .and_then(|upload| upload.description.clone())
-        .expect("the chart")
-}
-
-/// Estimates off (module `character_data` without a scouter URL): the
-/// serve port draws nothing and the card posts exactly as it would have.
+/// The admin chart is unavailable without scouter estimates.
 #[tokio::test]
-async fn without_a_scouter_url_the_card_posts_unchanged() {
+async fn without_a_scouter_url_there_is_no_chart() {
     let (schedule, roster, table) = (week(), members(), catalog());
     let ctx = redesigned_v5(&schedule, &roster, &table);
     let at = Utc.with_ymd_and_hms(2026, 9, 9, 1, 0, 0).unwrap();
@@ -931,24 +826,11 @@ async fn without_a_scouter_url_the_card_posts_unchanged() {
     let port = CachedEstimates::new(store, Arc::new(module));
     let content = countdown(KALOS);
     assert!(chart_for(&content, &ctx, &port, at).await.is_none());
-
-    let kit = CardKit {
-        estimates: Some(Arc::new(port)),
-        ..CardKit::default()
-    };
-    let card = cards::build(&content, &ctx, None, &[]).expect("a card");
-    let mut message = card.message(&[], &CardArt::default());
-    let before = message.clone();
-    attach_chart(&mut message, &content, &ctx, &kit, at).await;
-    assert_eq!(message, before, "posted as it would have been");
 }
 
-/// While the public portal is open the run cards post with the legacy
-/// "Open in portal" row under their text: the chart is still attached
-/// (Discord shows files beside link rows), and its overflow line points
-/// at the portal. A V2 layout still has nowhere to show it.
+/// The overflow line points to the portal when it is open.
 #[tokio::test]
-async fn an_open_portal_post_carries_the_chart_beside_its_link_row() {
+async fn chart_overflow_links_to_the_open_portal() {
     let (schedule, roster, table) = (week(), members(), catalog());
     let at = Utc.with_ymd_and_hms(2026, 9, 9, 1, 0, 0).unwrap();
     let portal = V2Kit {
@@ -974,41 +856,16 @@ async fn an_open_portal_post_carries_the_chart_beside_its_link_row() {
         ..RunEstimate::default()
     };
     let port = Fixed(vec![(KALOS.into(), busy)]);
-    let kit = CardKit {
-        estimates: Some(Arc::new(Fixed(port.0.clone()))),
-        v2: portal.clone(),
-        ..CardKit::default()
-    };
     let content = countdown(KALOS);
-    let card = cards::build(&content, &ctx, None, &[]).expect("a card");
-    let mut message = card.message(&[], &CardArt::default());
-    assert!(
-        !message.components.is_empty()
-            && legacy_rows(message.content.as_deref(), &message.components),
-        "the Open in portal row: {:?}",
-        message.components
-    );
-    attach_chart(&mut message, &content, &ctx, &kit, at).await;
-    let upload = png_upload(&message).expect("the chart beside the link row");
-    assert!(upload.bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
     let chart = chart_for(&content, &ctx, &port, at).await.expect("a chart");
     assert!(chart.portal);
     let drawn = chart::svg(&chart).svg;
     assert!(drawn.contains("+1 more boss in the portal"), "{drawn}");
-
-    // A V2 layout (no text, components only): left off as before.
-    let mut v2 = OutgoingMessage::v2(
-        vec![redesign::container(0, vec![redesign::text("📅 **Today**")])],
-        kanade::discord::mentions::none(),
-    );
-    attach_chart(&mut v2, &content, &ctx, &kit, at).await;
-    assert!(png_upload(&v2).is_none(), "a V2 layout shows no file");
 }
 
-/// Through the tick: the post carries the chart once; a refresh edit
-/// re-renders the card without uploading (the posted image stays).
+/// Discord reminders carry boss art. The estimate chart is admin-only.
 #[tokio::test]
-async fn the_tick_posts_the_chart_and_refresh_never_uploads() {
+async fn scheduled_and_debug_reminders_omit_the_estimate_chart() {
     let art = art_dir();
     let store = Arc::new(SqliteStore::open_temp().await);
     let world = world();
@@ -1034,24 +891,34 @@ async fn the_tick_posts_the_chart_and_refresh_never_uploads() {
         .collect();
     assert_eq!(
         names,
-        [
-            "MaleficStar.png",
-            "image-MaleficStar.png",
-            "Kalos.webp",
-            "estimate.png"
-        ],
-        "the art first, the chart a plain file no embed names"
+        ["MaleficStar.png", "image-MaleficStar.png", "Kalos.webp"],
+        "only boss art is attached"
     );
-    assert!(post.embeds.iter().all(|embed| {
-        serde_json::to_string(embed)
-            .unwrap()
-            .find("estimate.png")
-            .is_none()
-    }));
 
     answer(&*store, &star, "1002", true, now() + TimeDelta::minutes(1)).await;
-    let refresh = refresher(&store, &fake, &world, cards);
+    let refresh = refresher(&store, &fake, &world, cards.clone());
     assert_eq!(refresh.refresh(std::slice::from_ref(&star)).await, 1);
     assert_eq!(edits(&fake).len(), 1, "edited in place");
     assert_eq!(created(&fake).len(), 1, "nothing posted again");
+
+    let debug_fake = Arc::new(support::fake());
+    let desk = crate::debug::desk(&store, &debug_fake, &world, cards, &[HOME], None);
+    assert_eq!(
+        desk.post(star, TestKind::Countdown15, "1001".into())
+            .await
+            .expect("debug ping"),
+        TestPosted::Posted {
+            channel_id: HOME.into()
+        }
+    );
+    let posts = created(&debug_fake);
+    let [post] = posts.as_slice() else {
+        panic!("one debug post: {posts:?}");
+    };
+    let names: Vec<&str> = post
+        .attachments
+        .iter()
+        .map(|upload| upload.filename.as_str())
+        .collect();
+    assert_eq!(names, ["MaleficStar.png"], "only boss art is attached");
 }

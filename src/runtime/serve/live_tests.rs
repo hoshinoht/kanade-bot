@@ -752,6 +752,9 @@ fn controlled_tick(
 ) -> super::tick::TickLoop<FakeDiscord> {
     let clock_now = now;
     super::tick::TickLoop {
+        writer: Arc::new(crate::app::write::SchedulerWriter::new(
+            SchedulerService::new(Arc::clone(&store), RandomIds, FixedClock(now)),
+        )),
         store,
         transport: Arc::clone(&harness.fake),
         cache,
@@ -782,6 +785,59 @@ fn cache_with_test_channel() -> Arc<GuildCache> {
     };
     cache.reset(&guild);
     cache
+}
+
+#[tokio::test]
+async fn a_running_tick_applies_saved_ping_timing_to_existing_runs() {
+    use kanade_domain::settings::{SettingsStore, keys};
+
+    let harness = Harness::new();
+    let policy = policy(&harness);
+    let now = clock::system_now();
+    let store = store::open(&harness.config.store).await.unwrap();
+    super::tick::recover(&store, now).await.unwrap();
+    let start = now + chrono::Duration::hours(3);
+    let run = create_run(&store, &policy, now, HOME_C, start).await;
+    let cache = cache_with_test_channel();
+    let roster = Arc::new(LiveRoster::new(Arc::clone(&cache)));
+    roster.mark_reconciled();
+    let tick = controlled_tick(&harness, Arc::clone(&store), cache, roster, now, policy);
+    let (_guild, ready) = watch::channel(true);
+    let (stopped, stop) = watch::channel(false);
+    let scope = Scope::Run(run);
+    let control = async {
+        eventually!(
+            "the original countdown",
+            store
+                .load(&scope)
+                .await
+                .unwrap()
+                .reminders
+                .iter()
+                .any(|row| row.kind == "countdown_60")
+        );
+        store
+            .put_settings_rows(vec![(keys::COUNTDOWN_MINUTES.to_owned(), "15".into())])
+            .await
+            .unwrap();
+        eventually!(
+            "the new countdown",
+            store
+                .load(&scope)
+                .await
+                .unwrap()
+                .reminders
+                .iter()
+                .any(|row| row.kind == "countdown_15")
+        );
+        let rows = store.load(&scope).await.unwrap().reminders;
+        assert!(rows.iter().all(|row| row.kind != "countdown_60"));
+        assert!(rows.iter().any(|row| row.kind == "countdown_15"
+            && row.fire_at == start - chrono::Duration::minutes(15)));
+        stopped.send_replace(true);
+    };
+    tokio::join!(tick.run(ready, stop), control);
+    store::close(store, Duration::ZERO).await;
 }
 
 #[tokio::test]

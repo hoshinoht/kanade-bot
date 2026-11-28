@@ -1,7 +1,8 @@
 <script lang="ts">
-  import type { ConfigView } from '@kanade/api-types';
+  import type { ConfigView, PingPreview } from '@kanade/api-types';
   import { LiveRegion } from '@kanade/ui';
   import { tick } from 'svelte';
+  import { send } from '../resource.svelte';
   import { changes } from './dirty';
   import { followSaved } from './follow.svelte';
   import type { Save } from './save';
@@ -35,6 +36,9 @@
   let badCountdowns = $state(false);
   let addField: HTMLInputElement | undefined = $state();
   let chipList: HTMLUListElement | undefined = $state();
+  let previewing = $state(false);
+  let preview = $state<{ key: string; value: PingPreview } | null>(null);
+  let previewError = $state('');
 
   // The comma field's rule: whole minutes, split on commas or spaces.
   const parts = (value: string) => value.split(/[\s,]+/).filter(Boolean);
@@ -42,6 +46,13 @@
   /** The list with the typed minutes appended, each value once, in the order given. */
   const merged = (list: number[], text: string) => [...new Set([...list, ...parts(text).map(Number)])];
   const drafted = $derived(wholeMinutes(draft) ? merged(minutes, draft) : minutes);
+  const pingsDraft = $derived({ day_of_ping_time: time.trim(), countdown_minutes: [...drafted] });
+  const previewKey = $derived(JSON.stringify({ pingsDraft, draft: wholeMinutes(draft) ? '' : draft }));
+  const audience = $derived(preview?.key === previewKey ? preview.value : null);
+  const clock = $derived(audience && new Intl.DateTimeFormat(undefined, {
+    timeZone: audience.time_zone, weekday: 'short', day: 'numeric', month: 'short',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }));
 
   const pending = $derived(
     changes([
@@ -55,6 +66,8 @@
     minutes = [...pings.countdown_minutes];
     draft = '';
     error = '';
+    preview = null;
+    previewError = '';
     badTime = badCountdowns = false;
   }
 
@@ -108,14 +121,32 @@
     const added = add();
     badCountdowns = !added || minutes.length === 0;
     if (badTime || badCountdowns) {
-      error = badTime ? 'The morning ping is HH:MM, for example 09:00.' : COUNTDOWN_RULE;
+      error = badTime ? 'The morning ping is HH:MM, for example 09:00.' : added ? 'Keep at least one countdown.' : COUNTDOWN_RULE;
       return;
     }
     saving = true;
-    error = await save({ pings: { day_of_ping_time: time.trim(), countdown_minutes: [...minutes] } }, 'Pings saved; they take effect when the bot restarts.');
+    error = await save({ pings: { day_of_ping_time: time.trim(), countdown_minutes: [...minutes] } }, 'Pings saved. The bot applies them on its next tick.');
     saving = false;
     badTime = error.includes('HH:MM');
     badCountdowns = !badTime && error.includes('Countdown');
+  }
+
+  async function previewAudience() {
+    badTime = !validTime(time);
+    badCountdowns = !wholeMinutes(draft) || drafted.length === 0;
+    previewError = '';
+    if (badTime || badCountdowns) {
+      error = badTime ? 'The morning ping is HH:MM, for example 09:00.' : wholeMinutes(draft) ? 'Keep at least one countdown.' : COUNTDOWN_RULE;
+      return;
+    }
+    error = '';
+    const key = previewKey;
+    previewing = true;
+    const result = await send((client) => client.post<PingPreview>('/api/admin/config/pings/preview', { pings: pingsDraft }, { ambient: true }));
+    previewing = false;
+    if (key !== previewKey) return;
+    if (result.ok) preview = { key, value: result.value };
+    else previewError = result.message;
   }
 </script>
 
@@ -123,7 +154,7 @@
   {#snippet lead()}Reminder timing for every run.{/snippet}
   <form class="settings__card" data-fid="cfg-card" id="{uid}-form" onsubmit={submit} aria-label="Pings" aria-describedby="{uid}-note">
     <div class="pings">
-      <div class="pings__label"><b>Morning ping</b><span class="settings__cardnote">day-of card for every run</span></div>
+      <div class="pings__label"><b>Morning ping</b><span class="settings__cardnote">runs with members still to answer</span></div>
       <label class="pings__field"
         ><span class="vh">Morning ping</span><input
           class="mono pings__time"
@@ -167,13 +198,46 @@
   </form>
   {#if error}<p class="field__error" role="alert">{error}</p>{/if}
   <LiveRegion message={announce} />
-  <p class="settings__box" id="{uid}-note">The server applies pings when the bot restarts; then every ping that has not fired yet is re-placed.</p>
+  <p class="settings__box" id="{uid}-note">Timing changes apply on the bot’s next tick. The preview uses the current schedule and answers.</p>
+  <div class="pings-preview">
+    <button class="btn" type="button" disabled={previewing || saving} onclick={previewAudience}>
+      {previewing ? 'Checking audience…' : 'Preview audience'}
+    </button>
+    {#if previewError}<p class="field__error" role="alert">{previewError}</p>{/if}
+    {#if audience && clock}
+      <section class="settings__card" aria-label="Upcoming reminder audience">
+        <p class="settings__cardnote" role="status">
+          Next 7 days · {audience.reminders.length} {audience.reminders.length === 1 ? 'post' : 'posts'} · {audience.reminders.reduce((sum, row) => sum + row.members.length, 0)} mentions
+        </p>
+        {#if audience.skipped_mornings}<p class="settings__cardnote">Morning reminders skipped for {audience.skipped_mornings} fully answered {audience.skipped_mornings === 1 ? 'run' : 'runs'}.</p>{/if}
+        {#if audience.unavailable}<p class="settings__cardnote">No posting channel for {audience.unavailable} planned {audience.unavailable === 1 ? 'post' : 'posts'}.</p>{/if}
+        {#if audience.reminders.length}
+          <ul class="pings-preview__list">
+            {#each audience.reminders as row, i (i)}
+              <li>
+                <strong>{row.countdown_minutes === null ? 'Morning' : `${row.countdown_minutes} min`}</strong>
+                · {clock.format(new Date(row.at))} · {row.channel}
+                {#if row.run_count > 1}&nbsp;· {row.run_count} runs{/if}
+                <span>{row.members.length ? row.members.join(', ') : 'No mentions'}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+    {/if}
+  </div>
   {#snippet bar()}
     <SaveBar form="{uid}-form" label="Save pings" changes={pending} {saving} ondiscard={discard} />
   {/snippet}
 </SettingsPanel>
 
 <style>
+  .pings-preview { display: grid; gap: 0.5rem; justify-items: start; }
+  .pings-preview .settings__card { width: 100%; }
+  .pings-preview__list { display: grid; gap: 0.5rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+  .pings-preview__list li { overflow-wrap: anywhere; }
+  .pings-preview__list span { display: block; color: var(--dim-text); font-size: var(--fs-small); }
+
   .pings {
     display: grid;
     grid-template-columns: 12.5rem minmax(0, 1fr);

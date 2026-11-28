@@ -380,6 +380,19 @@ td.reminders-table__run a {
 .reminder-pane__note .icon { flex: none; margin-top: 2px; }
 .reminder-pane__link { align-self: flex-start; }
 
+.reminder-pane__estimate {
+  margin: 0;
+  color: var(--dim-text);
+  font-size: var(--fs-small);
+}
+
+.reminder-pane__estimate img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 6px;
+}
+
 // One Discord message (avatar, author line, text) holding its rich embeds.
 .dcard {
   display: grid;
@@ -423,16 +436,6 @@ td.reminders-table__run a {
 
 .dcard__time { color: var(--dim-text); font-size: var(--fs-mini); }
 .dcard__content { margin-top: 2px; }
-
-/* A plain attachment (the estimate image): under the text, above the embeds, at most Discord's 550 px. */
-.dcard__attachment {
-  display: block;
-  width: 100%;
-  max-width: 550px;
-  height: auto;
-  margin-top: 6px;
-  border-radius: 8px;
-}
 
 .dcard__embed {
   display: grid;

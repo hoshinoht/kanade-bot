@@ -22,6 +22,7 @@ use super::styled::{CardState, Closure, Look, StyledCard, styled_card};
 use super::v2::card_components;
 use crate::app::ids::{id_text, parse_id};
 use crate::app::ports::DeclineRetraction;
+use crate::app::write::Writer;
 use crate::bot::delivery::{
     AdminAlert, AlertSink, AlertThrottle, Executor, FixedClock, SendFailure, SendOutcome, edit_lock,
 };
@@ -87,6 +88,7 @@ pub struct CardDesk<S, T, I, A> {
     pub(super) decline_retraction: Option<DeclineRetraction>,
     throttle: AlertThrottle,
     pub(super) settings: CardSettings,
+    pub(super) writer: Option<Arc<dyn Writer>>,
     /// The catalog, the difficulty marks and which posted cards are V2.
     pub(super) cards: CardKit,
     /// Rebuilt from HTTP on each fresh session; retained across other refreshes.
@@ -278,6 +280,7 @@ where
             decline_retraction: deps.decline_retraction,
             throttle: AlertThrottle::new(),
             settings,
+            writer: None,
             cards: CardKit::default(),
             replay_conflicts: Mutex::default(),
             run_ends: None,
@@ -289,6 +292,11 @@ where
     #[must_use]
     pub fn with_cards(mut self, cards: CardKit) -> Self {
         self.cards = cards;
+        self
+    }
+
+    pub fn with_writer(mut self, writer: Arc<dyn Writer>) -> Self {
+        self.writer = Some(writer);
         self
     }
 

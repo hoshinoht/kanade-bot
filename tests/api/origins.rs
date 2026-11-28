@@ -59,6 +59,7 @@ const ADMIN_PATHS: [&str; 56] = [
     "/api/admin/reminders/m1/estimate.png",
     "/api/admin/members/1/avatar",
     "/api/admin/config",
+    "/api/admin/config/pings/preview",
     "/api/admin/config/profiles/reload",
     "/api/admin/setup",
     "/api/admin/digest",

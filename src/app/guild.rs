@@ -30,6 +30,13 @@ pub struct RoleEntry {
 pub trait ChannelList: Send + Sync {
     fn channels(&self) -> Vec<ChannelEntry>;
 
+    fn can_post(&self, id: &str) -> bool {
+        self.channels().iter().any(|channel| channel.id == id)
+            && self
+                .grants(id)
+                .is_none_or(|grants| grants.view && grants.send)
+    }
+
     /// Offline and test lists know no roles.
     fn roles(&self) -> Vec<RoleEntry> {
         Vec::new()

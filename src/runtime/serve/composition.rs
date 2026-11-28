@@ -283,11 +283,14 @@ pub(in crate::runtime::serve) async fn compose_with(
         }),
     }));
     let catalog = Arc::new(catalog);
-    let writer: Arc<dyn Writer> = Arc::new(SchedulerWriter::new(
-        SchedulerService::new(store.clone(), RandomIds, ApiClock(clock.clone()))
-            .with_attendance(policy.attendance)
-            .with_run_ends(desk.run_ends(Arc::clone(&catalog), policy.clone())),
-    ));
+    let writer: Arc<dyn Writer> = Arc::new(
+        SchedulerWriter::new(
+            SchedulerService::new(store.clone(), RandomIds, ApiClock(clock.clone()))
+                .with_attendance(policy.attendance)
+                .with_run_ends(desk.run_ends(Arc::clone(&catalog), policy.clone())),
+        )
+        .with_settings(desk.subscribe()),
+    );
     // Read once: the module's routes answer 404 until a restart turns it on.
     let characters = config
         .modules
