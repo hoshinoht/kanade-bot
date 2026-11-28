@@ -6,6 +6,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use serde_json::Value;
 use tokio::sync::Notify;
@@ -14,7 +15,7 @@ use super::read::{Pace, Reader, expected};
 use super::{History, RescanError, RescanRequest, resolve_window};
 use crate::pipeline::{Extractor, Outbox, Proposer};
 use kanade_domain::model_log::{ModelLogStore, RescanJob, RescanStatus};
-use kanade_domain::scheduler::ScheduleStore;
+use kanade_domain::scheduler::{ScheduleStore, StoreError};
 use kanade_llm::LlmProvider;
 
 /// Finished jobs kept in memory for progress polling (v4 `KEEP_JOBS`); the
@@ -75,9 +76,7 @@ impl State {
             .find(|tracked| !tracked.job.status.is_final())
     }
 
-    /// Flag a running job to stop; `false` once its final status is
-    /// latched. With [`State::settle`] under the same lock, a stop that is
-    /// accepted always ends the job `cancelled`.
+    /// Flag a running job to stop. Admission serialises this with completion.
     fn stop_running(&self, id: &str) -> bool {
         match self.jobs.get(id) {
             Some(tracked) if tracked.job.status == RescanStatus::Running => {
@@ -88,15 +87,20 @@ impl State {
         }
     }
 
-    /// Latch a finished job's status: a stop accepted while it ran wins.
-    fn settle(&mut self, job: &mut RescanJob) {
-        if let Some(tracked) = self.jobs.get_mut(&job.id) {
-            if tracked.stop.load(Ordering::SeqCst) {
-                job.status = RescanStatus::Cancelled;
-                if let Some(reason) = &tracked.reason {
-                    job.error = Some(reason.clone());
-                }
+    fn apply_stop(&self, job: &mut RescanJob) {
+        if let Some(tracked) = self.jobs.get(&job.id)
+            && tracked.stop.load(Ordering::SeqCst)
+        {
+            job.status = RescanStatus::Cancelled;
+            if let Some(reason) = &tracked.reason {
+                job.error = Some(reason.clone());
             }
+        }
+    }
+
+    fn publish_finished(&mut self, job: &RescanJob) {
+        self.queue.retain(|id| id != &job.id);
+        if let Some(tracked) = self.jobs.get_mut(&job.id) {
             tracked.job = job.clone();
             tracked.current = None;
         }
@@ -124,7 +128,7 @@ pub struct Rescans<S, P, X, O, H> {
     extractor: Arc<Extractor<S, P, X, O>>,
     history: Arc<H>,
     state: Mutex<State>,
-    /// Serialises submit and close (they await store writes).
+    /// Serialises queue changes and terminal commits with cancellation.
     admission: tokio::sync::Mutex<()>,
     wake: Notify,
 }
@@ -199,13 +203,7 @@ where
                 .finish_queued(&id, "replaced by a newer request")
                 .await?
         {
-            // The worker started it meanwhile: attach, as to any running job.
-            // A concurrent cancel also lands here; then queue the new request.
-            if let Some(view) = self.state().view(&id)
-                && view.job.status == RescanStatus::Running
-            {
-                return Ok(view);
-            }
+            return Err(StoreError::Backend("queued rescan is missing".into()).into());
         }
         let job = RescanJob {
             id: self.extractor.new_id(),
@@ -249,24 +247,26 @@ where
     /// Ask a job to stop: a queued one is cancelled now, a running one
     /// between bursts. `false` when it is unknown or already finished.
     pub async fn cancel(&self, id: &str) -> Result<bool, RescanError> {
-        let queued = {
+        let _admission = self.admission.lock().await;
+        {
             let state = self.state();
             match state.jobs.get(id) {
-                Some(tracked) if tracked.job.status == RescanStatus::Queued => true,
+                Some(tracked) if tracked.job.status == RescanStatus::Queued => {}
                 _ => return Ok(state.stop_running(id)),
             }
-        };
-        if queued && !self.finish_queued(id, "").await? {
-            // Started meanwhile: stop it between bursts instead.
-            return Ok(self.state().stop_running(id));
         }
-        Ok(true)
+        self.finish_queued(id, "").await
     }
 
     /// A job's current state: in memory while tracked, else from the store.
     pub async fn get(&self, id: &str) -> Result<Option<JobView>, RescanError> {
-        if let Some(view) = self.state().view(id) {
-            return Ok(Some(view));
+        {
+            // A store change hint can arrive just before the worker
+            // publishes the committed result to the in-memory view.
+            let _admission = self.admission.lock().await;
+            if let Some(view) = self.state().view(id) {
+                return Ok(Some(view));
+            }
         }
         Ok(self
             .extractor
@@ -356,33 +356,39 @@ where
 
     /// `false` when the job was no longer queued (the worker took it).
     async fn finish_queued(&self, id: &str, reason: &str) -> Result<bool, RescanError> {
-        let job = {
-            let mut state = self.state();
-            state.queue.retain(|queued| queued != id);
-            let Some(tracked) = state.jobs.get_mut(id) else {
+        let mut job = {
+            let state = self.state();
+            let Some(tracked) = state.jobs.get(id) else {
                 return Ok(false);
             };
             if tracked.job.status != RescanStatus::Queued {
                 return Ok(false);
             }
-            tracked.job.status = RescanStatus::Cancelled;
-            tracked.job.finished_at = Some(self.extractor.now());
-            tracked.job.error = (!reason.is_empty()).then(|| reason.to_owned());
             tracked.job.clone()
         };
-        self.extractor.store().update_rescan_job(job).await?;
-        Ok(true)
+        job.status = RescanStatus::Cancelled;
+        job.finished_at = Some(self.extractor.now());
+        job.error = (!reason.is_empty()).then(|| reason.to_owned());
+        let updated = self
+            .extractor
+            .store()
+            .update_rescan_job(job.clone())
+            .await?;
+        if updated {
+            self.state().publish_finished(&job);
+        }
+        Ok(updated)
     }
 
     /// The worker: one job at a time, in submission order, until closed.
     pub async fn run(&self) {
         loop {
             let next = {
-                let mut state = self.state();
+                let state = self.state();
                 if state.closed {
                     return;
                 }
-                state.queue.pop_front()
+                state.queue.front().cloned()
             };
             match next {
                 Some(id) => self.run_job(&id).await,
@@ -393,7 +399,11 @@ where
 
     async fn run_job(&self, id: &str) {
         let started = {
+            let _admission = self.admission.lock().await;
             let mut state = self.state();
+            if state.closed {
+                return;
+            }
             let Some(tracked) = state.jobs.get_mut(id) else {
                 return;
             };
@@ -402,11 +412,13 @@ where
             }
             tracked.job.status = RescanStatus::Running;
             tracked.job.started_at = Some(self.extractor.now());
-            (
+            let started = (
                 tracked.job.clone(),
                 tracked.stop.clone(),
                 tracked.unprocessed_only,
-            )
+            );
+            state.queue.retain(|queued| queued != id);
+            started
         };
         let (mut job, stop, unprocessed_only) = started;
         // A job whose row cannot be written still runs; its end is retried.
@@ -477,7 +489,7 @@ where
                 .reason
                 .get_or_insert_with(|| SWITCHED_OFF.to_owned());
         }
-        // A stop is applied by `finish`, under the lock `cancel` reads.
+        // The terminal commit applies any stop accepted while the job ran.
         let status = if failure.is_some() && results.is_empty() {
             RescanStatus::Failed
         } else {
@@ -499,11 +511,26 @@ where
     }
 
     async fn finish(&self, job: &mut RescanJob, status: RescanStatus, error: Option<String>) {
-        job.status = status;
-        job.error = error;
         job.finished_at = Some(self.extractor.now());
-        self.state().settle(job);
-        let _ = self.extractor.store().update_rescan_job(job.clone()).await;
+        loop {
+            {
+                let _admission = self.admission.lock().await;
+                job.status = status;
+                job.error.clone_from(&error);
+                self.state().apply_stop(job);
+                if matches!(
+                    self.extractor.store().update_rescan_job(job.clone()).await,
+                    Ok(true)
+                ) {
+                    self.state().publish_finished(job);
+                    return;
+                }
+                if self.state().closed {
+                    return;
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
     }
 }
 
@@ -547,8 +574,10 @@ mod tests {
         let mut job = running(&mut state);
         assert!(state.stop_running("job"));
         job.status = RescanStatus::Done;
-        state.settle(&mut job);
+        state.apply_stop(&mut job);
         assert_eq!(job.status, RescanStatus::Cancelled);
+        assert_eq!(state.view("job").unwrap().job.status, RescanStatus::Running);
+        state.publish_finished(&job);
         assert_eq!(
             state.view("job").unwrap().job.status,
             RescanStatus::Cancelled
@@ -557,7 +586,8 @@ mod tests {
         let mut state = State::default();
         let mut job = running(&mut state);
         job.status = RescanStatus::Done;
-        state.settle(&mut job);
+        state.apply_stop(&mut job);
+        state.publish_finished(&job);
         assert!(!state.stop_running("job"));
         assert_eq!(state.view("job").unwrap().job.status, RescanStatus::Done);
         assert!(!state.stop_running("unknown"));

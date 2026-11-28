@@ -25,6 +25,7 @@ Clearer weekly digest results and steadier run controls in the admin app.
 
 - Fixed the weekly digest button reporting success before delivery was confirmed and let admins clear a stuck attempt in Weekly digest after checking the original Discord channel.
 - Fixed the run pane replaying its entrance animation when an admin changes a member's answer.
+- Fixed rescan completion appearing before the result was stored.
 
 ## 1.0.0
 
