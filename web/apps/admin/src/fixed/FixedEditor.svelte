@@ -103,6 +103,12 @@
   // B_Fixed: the party shows its picked members and the first few others, then "+n".
   const PARTY_PREVIEW = 9;
   let allParty = $state(false);
+  const partyFilters = [
+    { value: 'all', label: 'All' },
+    { value: 'in', label: 'In party' },
+    { value: 'out', label: 'Not in party' },
+  ] as const;
+  let partyFilter = $state<(typeof partyFilters)[number]['value']>('all');
   /** The party when the form opened: the preview stays put while chips are toggled. */
   let openParty = $state<string[]>([]);
   let partyChips = $state<HTMLElement>();
@@ -135,6 +141,7 @@
       pickedOwner = row?.owner_pinned ? row.owner_id : '';
       ownerError = '';
       allParty = false;
+      partyFilter = 'all';
       selected = row?.bosses.map((b) => b.token) ?? [];
       allBosses = !row;
       ownKeys = row?.bosses.map((b) => b.key) ?? [];
@@ -174,6 +181,7 @@
     return options;
   });
   const shownRoster = $derived.by(() => {
+    if (partyFilter !== 'all') return roster.filter((member) => party.includes(member.id) === (partyFilter === 'in'));
     if (allParty) return roster;
     let room = PARTY_PREVIEW - roster.filter((m) => openParty.includes(m.id)).length;
     const shown: MemberRow[] = [];
@@ -187,6 +195,7 @@
     return shown;
   });
   const hiddenParty = $derived(roster.length - shownRoster.length);
+  const inRoster = $derived(roster.filter((member) => party.includes(member.id)).length);
 
   // Modules `roster` and `character_data` (B_FixedReady): learnt once per session, then the tabs show.
   $effect(() => {
@@ -224,6 +233,15 @@
     await tick();
     const first = roster.find((m) => !before.has(m.id));
     if (first) partyChips?.querySelector<HTMLInputElement>(`input[value="${CSS.escape(first.id)}"]`)?.focus();
+  }
+
+  async function setPartyMember(id: string, checked: boolean) {
+    party = checked ? [...party, id] : party.filter((member) => member !== id);
+    if (partyFilter === 'all') return;
+    await tick();
+    const next = partyChips?.querySelector<HTMLInputElement>('input');
+    const target = next ?? partyChips?.parentElement?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    target?.focus();
   }
 
   function request(): FixedRequest {
@@ -418,16 +436,24 @@
       </div>
       <fieldset class="field fixedsheet__party">
         <legend class="label">Party · {party.length} of {roster.length}</legend>
+        <div class="seg fixedsheet__party-filters" role="group" aria-label="Filter party members">
+          {#each partyFilters as filter (filter.value)}
+            <button type="button" aria-pressed={partyFilter === filter.value} onclick={() => (partyFilter = filter.value)}>
+              {filter.label} {filter.value === 'all' ? roster.length : filter.value === 'in' ? inRoster : roster.length - inRoster}
+            </button>
+          {/each}
+        </div>
         <div class="run__people" data-fid="fixed-party" bind:this={partyChips}>
           {#each shownRoster as member (member.id)}
             <label class="chip">
-              <input type="checkbox" value={member.id} bind:group={party} />
+              <input type="checkbox" value={member.id} checked={party.includes(member.id)} onchange={(event) => void setPartyMember(member.id, event.currentTarget.checked)} />
               {memberLabel(roster, member.id)}
             </label>
           {/each}
-          {#if hiddenParty > 0}
+          {#if partyFilter === 'all' && hiddenParty > 0}
             <button type="button" class="chip fixedsheet__more-party" aria-label="Show {hiddenParty} more member{hiddenParty === 1 ? '' : 's'}" onclick={showAllParty}>+{hiddenParty}</button>
           {/if}
+          {#if shownRoster.length === 0}<p class="fixedsheet__party-empty">No members match this filter.</p>{/if}
         </div>
       </fieldset>
       <!-- Not on the board: the note follows the party, after the fields the board shows. -->

@@ -222,7 +222,12 @@
                   </RowContent>
                 {:else}{@render fullBosses()}{/if}
               </th>
-              <td role="cell" class="fixed-list__party" title={row.participants.map((person) => directory.label('member', person.id, person.name)).join(' · ')}><span class="chips">{#each row.participants as person (person.id)}<span class="chip"><Name kind="member" id={person.id} name={person.name} plain /></span>{/each}</span></td>
+              <td role="cell" class="fixed-list__party" title={row.participants.map((person) => directory.label('member', person.id, person.name)).join(' · ')}>
+                <span class="chips">
+                  <span class="fixed-list__party-count">{row.participants.length} {row.participants.length === 1 ? 'member' : 'members'}</span>
+                  {#each row.participants as person (person.id)}<span class="chip"><Name kind="member" id={person.id} name={person.name} plain /></span>{/each}
+                </span>
+              </td>
              </tr>
           {/each}
         </tbody>

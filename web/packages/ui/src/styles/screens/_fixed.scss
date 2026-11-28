@@ -89,6 +89,11 @@
 .fixed-list__party .chips { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fixed-list__party .chip { display: inline; padding: 0; border: 0; background: none; color: inherit; font-weight: 400; }
 .fixed-list__party .chip + .chip::before { content: " · "; }
+.fixed-list__party-count { font-weight: 700; }
+.fixed-list__party-count + .chip::before { content: " · "; }
+
+.fixedsheet__party-filters { width: fit-content; max-width: 100%; }
+.fixedsheet__party-empty { margin: 0; color: var(--dim-text); font-size: var(--fs-small); }
 
 // The editor's head (B_Fixed): the overline and title, the close beside them.
 .fixedsheet__head { display: flex; flex: none; gap: 10px; align-items: flex-start; padding: 12px 16px; border-bottom: 1.5px solid var(--line); }

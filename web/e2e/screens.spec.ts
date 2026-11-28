@@ -906,6 +906,17 @@ test('fixed editor: one line of difficulty pills per boss, own bosses first', as
   await expect(people).toHaveCount(before.length + hidden);
   const first = (await values()).find((value) => !before.includes(value))!;
   await expect(editor.locator(`.run__people input[value="${first}"]`)).toBeFocused();
+
+  const filters = editor.getByRole('group', { name: 'Filter party members' });
+  await filters.getByRole('button', { name: /^In party/ }).click();
+  const selected = await values();
+  expect(selected.length).toBeGreaterThan(0);
+  await filters.getByRole('button', { name: /^Not in party/ }).click();
+  const add = people.first();
+  const added = await add.getAttribute('value');
+  await add.locator('..').click();
+  await filters.getByRole('button', { name: /^In party/ }).click();
+  expect(await values()).toEqual(expect.arrayContaining([...selected, added]));
 });
 
 // B_InboxSelf / B_PhoneInbox: the boss art beside the title; the thread's

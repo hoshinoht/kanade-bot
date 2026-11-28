@@ -20,6 +20,7 @@ Clearer weekly digest results and steadier run controls in the admin app.
 - Expanded the Maerin and Bellona boss guides with attack tells, dodges, and phase-by-phase mechanics, and added Bellona party benchmarks.
 - Added an audience preview in Config › Pings and made timing changes apply on the bot’s next tick.
 - Added delivery and mention counts by reminder kind to the bot’s logs.
+- Added party sizes alongside names in Weekly timings and filters for selected and unselected party members in the editor.
 
 ### Fixes
 
