@@ -419,6 +419,29 @@ SIGTERM would. The saved files live on the data volume, so they are in the
 whole-volume tarball (encrypted with recipients) but not in `kanade backup`
 snapshots.
 
+### Automatic party channel names
+
+In Discord, grant Kanade **Manage Channels** in the party text channel.
+Open **Edit Channel** and add `[kanade-runs]` on the last line of the channel
+topic. Keep any staff notes above it. To distinguish groups, use a label such
+as `[kanade-runs jomi]`. Labels accept up to 12 lowercase ASCII letters,
+digits and hyphens between words.
+
+Kanade checks after guild startup and every five minutes. It uses the weekly
+timings assigned to the channel and their regular party sizes. A single
+family keeps its difficulty prefix when all timings share the difficulty.
+Multiple families appear in weekly schedule order, for example
+`kalos-star-karling`. Four or more families, or names over 28 characters,
+use fewer family codes and a count such as `kalos-star-2more`. The topic
+lists difficulties and party sizes and counts repeated combinations.
+
+Edit staff notes above the generated `[kanade-run-summary]` line. Kanade
+keeps the original name in the topic so moving or retiring the last weekly
+timing restores it, including after a restart. If the notes and generated
+summary exceed Discord's topic limit, Kanade skips the edit. To take manual
+control, delete the generated block and final directive, then set the name
+you want in the same Discord edit.
+
 ### Live serve
 
 After composing, serve logs the model setup once in the background

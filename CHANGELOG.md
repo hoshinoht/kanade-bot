@@ -8,6 +8,10 @@ _In development_
 
 Clearer weekly digest results and steadier run controls in the admin app.
 
+### New features
+
+- Added automatic names for opted-in Discord party channels, with short boss names in the sidebar and weekly run difficulties and party sizes in the topic.
+
 ### Changes
 
 - Updated boss guides with Overdrive HP estimates and 20-minute fight limits, and made runs default to 20 minutes per boss while time pickers and planner arrow keys still step by 30 minutes.

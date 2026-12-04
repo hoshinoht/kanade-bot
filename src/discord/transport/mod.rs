@@ -546,6 +546,23 @@ pub trait DiscordTransport: Send + Sync {
         guild: Id<GuildMarker>,
     ) -> impl Future<Output = Outcome<Vec<Channel>>> + Send;
 
+    /// Read the channel's current name and topic before reconciling them.
+    fn naming_channel(&self, channel: ChannelId) -> impl Future<Output = Outcome<Channel>> + Send {
+        let _ = channel;
+        async { Outcome::DefinitelyRejected(RejectionKind::Invalid) }
+    }
+
+    /// Replace a text channel's name and topic in one request.
+    fn edit_channel_name_topic(
+        &self,
+        channel: ChannelId,
+        name: &str,
+        topic: &str,
+    ) -> impl Future<Output = Outcome<()>> + Send {
+        let _ = (channel, name, topic);
+        async { Outcome::DefinitelyRejected(RejectionKind::Invalid) }
+    }
+
     /// The guild itself (`GET /guilds/{id}`: owner and roles; no channels or
     /// members), for the REST view of a server without the gateway. Test
     /// doubles that never read it may keep the default.

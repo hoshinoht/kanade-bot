@@ -29,6 +29,7 @@ pub use views::WatchList;
 pub struct CachedChannel {
     pub id: Id<ChannelMarker>,
     pub name: Option<String>,
+    pub topic: Option<String>,
     pub kind: ChannelType,
     /// A channel's category, or a thread's parent channel.
     pub parent_id: Option<Id<ChannelMarker>>,
@@ -41,6 +42,7 @@ impl CachedChannel {
         Self {
             id: channel.id,
             name: channel.name.clone(),
+            topic: channel.topic.clone(),
             kind: channel.kind,
             parent_id: channel.parent_id,
             position: channel.position,

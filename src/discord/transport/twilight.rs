@@ -722,6 +722,20 @@ impl DiscordTransport for TwilightTransport {
         self.fetch(self.client.guild_channels(guild)).await
     }
 
+    async fn naming_channel(&self, channel: ChannelId) -> Outcome<Channel> {
+        self.fetch(self.client.channel(channel)).await
+    }
+
+    async fn edit_channel_name_topic(
+        &self,
+        channel: ChannelId,
+        name: &str,
+        topic: &str,
+    ) -> Outcome<()> {
+        self.settle(self.client.update_channel(channel).name(name).topic(topic))
+            .await
+    }
+
     async fn guild(&self, guild: Id<GuildMarker>) -> Outcome<twilight_model::guild::Guild> {
         self.fetch(self.client.guild(guild)).await
     }

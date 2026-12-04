@@ -303,6 +303,23 @@ impl<T: DiscordTransport> DiscordTransport for StopAware<T> {
         self.race(false, self.inner.guild_channels(guild)).await
     }
 
+    async fn naming_channel(&self, channel: ChannelId) -> Outcome<Channel> {
+        self.race(false, self.inner.naming_channel(channel)).await
+    }
+
+    async fn edit_channel_name_topic(
+        &self,
+        channel: ChannelId,
+        name: &str,
+        topic: &str,
+    ) -> Outcome<()> {
+        self.race(
+            true,
+            self.inner.edit_channel_name_topic(channel, name, topic),
+        )
+        .await
+    }
+
     async fn guild(&self, guild: Id<GuildMarker>) -> Outcome<twilight_model::guild::Guild> {
         self.race(false, self.inner.guild(guild)).await
     }

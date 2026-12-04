@@ -49,6 +49,8 @@ pub enum Op {
     ListMembers,
     ChannelMessages,
     GuildChannels,
+    NamingChannel,
+    EditChannelNameTopic,
     Typing,
     ReactionUsers,
     ApplicationEmojis,
@@ -172,6 +174,16 @@ pub enum Call {
         guild: Id<GuildMarker>,
         outcome: Outcome<Vec<Channel>>,
     },
+    NamingChannel {
+        channel: ChannelId,
+        outcome: Outcome<Box<Channel>>,
+    },
+    EditChannelNameTopic {
+        channel: ChannelId,
+        name: String,
+        topic: String,
+        outcome: Outcome<()>,
+    },
     Typing {
         channel: ChannelId,
         outcome: Outcome<()>,
@@ -218,6 +230,8 @@ impl Call {
             Self::ListMembers { .. } => Op::ListMembers,
             Self::ChannelMessages { .. } => Op::ChannelMessages,
             Self::GuildChannels { .. } => Op::GuildChannels,
+            Self::NamingChannel { .. } => Op::NamingChannel,
+            Self::EditChannelNameTopic { .. } => Op::EditChannelNameTopic,
             Self::Typing { .. } => Op::Typing,
             Self::ApplicationEmojis { .. } => Op::ApplicationEmojis,
             Self::CreateApplicationEmoji { .. } => Op::CreateApplicationEmoji,
@@ -1027,6 +1041,73 @@ impl DiscordTransport for FakeDiscord {
         });
         state.calls.push(Call::GuildChannels {
             guild,
+            outcome: outcome.clone(),
+        });
+        outcome
+    }
+
+    async fn naming_channel(&self, channel: ChannelId) -> Outcome<Channel> {
+        self.gate(Op::NamingChannel).await;
+        let mut state = self.state();
+        let outcome = match state.next_step(Op::NamingChannel) {
+            Step::Succeed => state
+                .channels
+                .values()
+                .flatten()
+                .find(|c| c.id == channel)
+                .cloned()
+                .map_or(
+                    Outcome::DefinitelyRejected(RejectionKind::UnknownChannel),
+                    Outcome::Delivered,
+                ),
+            Step::Reject(kind) => Outcome::DefinitelyRejected(kind),
+            Step::Ambiguous { kind, .. } => Outcome::Ambiguous(kind),
+        };
+        state.calls.push(Call::NamingChannel {
+            channel,
+            outcome: outcome.clone().map(Box::new),
+        });
+        outcome
+    }
+
+    async fn edit_channel_name_topic(
+        &self,
+        channel: ChannelId,
+        name: &str,
+        topic: &str,
+    ) -> Outcome<()> {
+        self.gate(Op::EditChannelNameTopic).await;
+        let mut state = self.state();
+        let outcome = if !(1..=100).contains(&name.encode_utf16().count())
+            || topic.encode_utf16().count() > 1024
+        {
+            Outcome::DefinitelyRejected(RejectionKind::Invalid)
+        } else {
+            let step = state.next_step(Op::EditChannelNameTopic);
+            let target = state
+                .channels
+                .values_mut()
+                .flatten()
+                .find(|c| c.id == channel);
+            match (step, target) {
+                (Step::Reject(kind), _) => Outcome::DefinitelyRejected(kind),
+                (_, None) => Outcome::DefinitelyRejected(RejectionKind::UnknownChannel),
+                (step, Some(target)) => {
+                    if matches!(step, Step::Succeed | Step::Ambiguous { applied: true, .. }) {
+                        target.name = Some(name.to_owned());
+                        target.topic = Some(topic.to_owned());
+                    }
+                    match step {
+                        Step::Ambiguous { kind, .. } => Outcome::Ambiguous(kind),
+                        _ => Outcome::Delivered(()),
+                    }
+                }
+            }
+        };
+        state.calls.push(Call::EditChannelNameTopic {
+            channel,
+            name: name.to_owned(),
+            topic: topic.to_owned(),
             outcome: outcome.clone(),
         });
         outcome

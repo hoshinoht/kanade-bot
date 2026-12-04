@@ -216,6 +216,19 @@ impl DiscordTransport for LateTransport {
         delegate!(self, guild_channels(guild))
     }
 
+    async fn naming_channel(&self, channel: ChannelId) -> Outcome<Channel> {
+        delegate!(self, naming_channel(channel))
+    }
+
+    async fn edit_channel_name_topic(
+        &self,
+        channel: ChannelId,
+        name: &str,
+        topic: &str,
+    ) -> Outcome<()> {
+        delegate!(self, edit_channel_name_topic(channel, name, topic))
+    }
+
     async fn guild(&self, guild: Id<GuildMarker>) -> Outcome<twilight_model::guild::Guild> {
         delegate!(self, guild(guild))
     }

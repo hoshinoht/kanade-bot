@@ -745,6 +745,14 @@ where
             ),
         ),
     ];
+    workers.push(tokio::spawn(crate::bot::channel_naming::run(
+        Arc::clone(&store),
+        Arc::clone(&transport),
+        Arc::clone(&cache),
+        Arc::clone(&composition.catalog),
+        ready.clone(),
+        stopped.clone(),
+    )));
     let refresh_stop = stopped.clone();
     workers.push(tokio::spawn(async move {
         refresh.run(&refresh_queue, refresh_stop).await;
